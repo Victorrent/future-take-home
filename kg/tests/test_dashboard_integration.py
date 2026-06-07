@@ -71,8 +71,11 @@ def test_recommend_plan_is_injury_safe_and_grounded(client):
     res = client.post(
         "/recommend",
         json={
+            # Graph-grounded ask: upper-body patterns survive Jordan's knee closure
+            # so a real plan synthesizes; her closure is non-empty regardless, so
+            # the no-leak assertions still bite.
             "memberId": SEED_MEMBER,
-            "ask": "Build me a lower-body session that's safe for my knee",
+            "ask": "upper body push and pull session",
             "timeWindowMin": 50,
         },
     )

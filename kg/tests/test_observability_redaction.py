@@ -141,10 +141,12 @@ def test_pipeline_emits_redacted_spans_for_executed_nodes() -> None:
         tracer=tracer,
     )
 
+    # Graph-grounded ask so the pipeline runs THROUGH the generate node (a
+    # knee-SAFE lower-body ask is vector-only for Jordan and degrades, skipping it).
     response = pipeline.run(
         RecommendationRequest(
             memberId=SEED_MEMBER,
-            ask="Build me a lower-body session that's safe for my knee",
+            ask="upper body push and pull session",
             timeWindowMin=50,
         ),
         practitioner_id=PRACTITIONER,
@@ -168,6 +170,6 @@ def test_pipeline_emits_redacted_spans_for_executed_nodes() -> None:
     serialized = _serialized({"spans": tracer.spans})
     assert "Jordan Rivera" not in serialized
     assert SEED_MEMBER not in serialized
-    assert "lower-body" not in serialized
-    assert "safe for my knee" not in serialized
+    assert "upper body" not in serialized
+    assert "push and pull" not in serialized
     assert "ex_bodyweight_squat" not in serialized

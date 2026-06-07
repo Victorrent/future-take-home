@@ -75,6 +75,40 @@ BANDS: dict[TrackId, Band] = {
 TRACK_ORDER: tuple[TrackId, ...] = ("deload", "standard", "progress")
 
 
+@dataclass(frozen=True)
+class DurationBand:
+    """How the requested time window scales the MAIN block (functional duration).
+
+    `main_cap` caps the number of MAIN exercises a session can hold; `set_delta`
+    nudges the per-band set count so a short window also trims volume per move.
+    Warmup/cooldown stay 1 each (the fixed bookends); the window only sizes the
+    work that fills the available minutes — so a 10-min and a 120-min request
+    produce genuinely different sessions over the SAME safe pool.
+    """
+
+    name: str
+    main_cap: int
+    set_delta: int
+
+
+# Deterministic bands over the validated 5..120-minute window (inclusive edges).
+_DURATION_BANDS: tuple[tuple[int, DurationBand], ...] = (
+    (20, DurationBand("short", main_cap=1, set_delta=-1)),
+    (45, DurationBand("compact", main_cap=2, set_delta=0)),
+    (75, DurationBand("standard", main_cap=4, set_delta=0)),
+    (120, DurationBand("extended", main_cap=6, set_delta=1)),
+)
+
+
+def duration_band(time_window_min: int) -> DurationBand:
+    """Map a validated minute window to its deterministic band (last band catches
+    anything up to the validated MAX)."""
+    for upper, band in _DURATION_BANDS:
+        if time_window_min <= upper:
+            return band
+    return _DURATION_BANDS[-1][1]
+
+
 def _priority_tier(g: ReadGraph, exercise_id: str) -> float:
     node = g.get_node(exercise_id)
     val = node.props.get("priority_tier") if node is not None else None
@@ -96,14 +130,22 @@ def select_for_band(
     )
 
 
-def band_blocks(ordered: list[ScoredExercise], band: Band) -> list[WorkoutBlock]:
+def band_blocks(
+    ordered: list[ScoredExercise],
+    band: Band,
+    duration: DurationBand | None = None,
+) -> list[WorkoutBlock]:
     """Phase-split the band-ordered candidates and stamp the band prescription.
 
     Same deterministic warmup/main/cooldown split as the stub generator; the MAIN
     block carries the band's sets x reps x rest. Warmup/cooldown stay conservative
-    (they are not the band's loading stimulus) but ride the same track.
+    (they are not the band's loading stimulus) but ride the same track. `duration`
+    (when given) caps the MAIN count and nudges the set volume to fit the window —
+    so the time window is FUNCTIONAL, not inert.
     """
     from kg.generate import _split_for_blocks
+
+    main_sets = max(1, band.sets + duration.set_delta) if duration else band.sets
 
     def _ex(s: ScoredExercise, sets: int, reps: str, rest: str) -> WorkoutExercise:
         return WorkoutExercise(
@@ -111,6 +153,8 @@ def band_blocks(ordered: list[ScoredExercise], band: Band) -> list[WorkoutBlock]
         )
 
     warmup, main, cooldown = _split_for_blocks(ordered)
+    if duration is not None:
+        main = main[: duration.main_cap]
     blocks: list[WorkoutBlock] = []
     if warmup:
         blocks.append(WorkoutBlock(
@@ -118,7 +162,7 @@ def band_blocks(ordered: list[ScoredExercise], band: Band) -> list[WorkoutBlock]
         ))
     blocks.append(WorkoutBlock(
         phase="main",
-        exercises=[_ex(s, band.sets, band.reps, band.rest) for s in main],
+        exercises=[_ex(s, main_sets, band.reps, band.rest) for s in main],
     ))
     if cooldown:
         blocks.append(WorkoutBlock(

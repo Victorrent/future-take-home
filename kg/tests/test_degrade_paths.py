@@ -84,7 +84,9 @@ def test_degrade_run_does_not_poison_store_with_phantom_node():
     # run without KeyError('model') — proving the store wasn't poisoned.
     second = RecommendationPipeline(store, generator=DeterministicStubGenerator())
     resp2 = second.run(
-        RecommendationRequest(memberId=SEED_MEMBER, ask="lower-body safe for my knee"),
+        # Graph-grounded ask (upper-body patterns survive Jordan's knee closure) so
+        # a real plan synthesizes — proving the prior degrade left the store clean.
+        RecommendationRequest(memberId=SEED_MEMBER, ask="upper body push and pull session"),
         practitioner_id=PRACTITIONER, role_id=ROLE,
     )
     assert resp2.workout, "a real plan must still synthesize after a prior degrade run"

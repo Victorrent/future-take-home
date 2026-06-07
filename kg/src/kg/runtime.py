@@ -39,7 +39,7 @@ from typing import Any, TypedDict
 from langgraph.graph import END, StateGraph
 
 from kg.generate import DeterministicStubGenerator, Generator, GuardrailViolation
-from kg.graph_store import InMemoryGraph
+from kg.graph_store import GraphStore
 from kg.guardrails import (
     EMERGENCY_DISCLAIMER,
     PRODUCT_DISCLAIMER,
@@ -48,6 +48,7 @@ from kg.guardrails import (
 )
 from kg.ingest import equipment_id
 from kg.models import (
+    DEFAULT_TIME_WINDOW_MIN,
     ConceptResolution,
     DecisionRun,
     ExplanationClaim,
@@ -66,11 +67,23 @@ from kg.models import (
 from kg.observability import CapturingTracer, Tracer, build_span
 from kg.resolve import ConceptResolver
 from kg.retrieve import GraphRagRetriever
-from kg.tracks import BANDS, TRACK_ORDER, band_blocks, default_track, select_for_band
+from kg.tracks import (
+    BANDS,
+    TRACK_ORDER,
+    DurationBand,
+    band_blocks,
+    default_track,
+    duration_band,
+    select_for_band,
+)
 
 MAX_RETRIES = 1
 # A slice with fewer candidates than this is "thin" -> degrade to manual review.
 THIN_CANDIDATE_FLOOR = 1
+# Vector-only floor: a slice with NO surviving graph/both candidate is admitted as
+# a (limited-relevance) plan ONLY if its top vector cosine clears this. Below it,
+# weak char-gram noise — degrade to manual review rather than ship a guess.
+VECTOR_ONLY_STRONG_FLOOR = 0.30
 
 
 class PipelineState(TypedDict, total=False):
@@ -85,6 +98,7 @@ class PipelineState(TypedDict, total=False):
     availableEquipment: set[str] | None
     resolved: list[ConceptResolution]
     slice: RetrievedContextSlice
+    relevanceMode: str
     response: RecommendationResponse
     runId: str
     error: str | None
@@ -114,12 +128,38 @@ def _extract_terms(ask: str) -> list[str]:
     return terms
 
 
+def _relevance_mode(slice_: RetrievedContextSlice) -> str:
+    """Hybrid threshold grounding policy → graph_grounded | strong_vector | thin.
+
+    `graphHops` counts traversal hops ATTEMPTED before the safety filter, so a high
+    count can co-exist with ZERO surviving graph candidates (every graph-reachable
+    exercise was contraindicated). The load-bearing signal is the POST-filter
+    `graphCandidateCount`, not `graphHops`:
+
+      * >= 1 surviving graph/both candidate -> graph_grounded.
+      * else, vector-only top score >= floor -> strong_vector (LIMITED relevance,
+        labelled as such — not graph-selected).
+      * else -> thin (degrade to manual review).
+
+    Closes the verified gap where weak vector-only slices (top ~0.18) shipped as
+    non-thin because `graphHops > 0` falsely implied grounding.
+    """
+    if len(slice_.candidateExercises) < THIN_CANDIDATE_FLOOR:
+        return "thin"
+    stats = slice_.retrieval
+    if stats.graphCandidateCount >= 1:
+        return "graph_grounded"
+    if stats.topVectorScore >= VECTOR_ONLY_STRONG_FLOOR:
+        return "strong_vector"
+    return "thin"
+
+
 class RecommendationPipeline:
-    """Builds + runs the LangGraph pipeline over an InMemoryGraph store."""
+    """Builds + runs the LangGraph pipeline over any GraphStore (in-memory or Neo4j)."""
 
     def __init__(
         self,
-        store: InMemoryGraph,
+        store: GraphStore,
         generator: Generator | None = None,
         actor_id: str = "agent:kg-coach",
         tracer: Tracer | None = None,
@@ -238,7 +278,7 @@ class RecommendationPipeline:
             role_id=state["roleId"],
             available_equipment=state.get("availableEquipment"),
         )
-        return {"slice": slice_}
+        return {"slice": slice_, "relevanceMode": _relevance_mode(slice_)}
 
     def _generate_node(self, state: PipelineState) -> dict[str, Any]:
         slice_ = state["slice"]
@@ -259,14 +299,27 @@ class RecommendationPipeline:
                 "error": f"generator_unavailable: {type(exc).__name__}: {exc}",
                 "retry_count": state.get("retry_count", 0) + 1,
             }
+        window = state.get("timeWindowMin") or DEFAULT_TIME_WINDOW_MIN
+        relevance = state.get("relevanceMode", "graph_grounded")
+        graph_grounded = relevance == "graph_grounded"
+        # Graph-only auto-prescription (keeps the human-in-the-loop): ONLY a
+        # graph_grounded slice ships as a confident plan (thinContext=False). A
+        # strong_vector slice still SURFACES the safe candidates so the coach can
+        # review + finalize, but is flagged thin / limited-relevance — never presented
+        # as a graph-grounded auto-plan.
         response = self._assemble_response(
             slice_=slice_,
             workout=workout,
             recommendation=(
                 "Personalized, injury-safe session built from graph-filtered "
                 "candidates."
+                if graph_grounded
+                else "Limited-relevance — vector-similarity matches, not graph-selected; "
+                "surfaced for the coach to review and finalize."
             ),
-            thin=False,
+            thin=not graph_grounded,
+            duration=duration_band(window),
+            relevance=relevance,
         )
         return {
             "response": response,
@@ -363,23 +416,13 @@ class RecommendationPipeline:
 
     # ── conditional edge predicates ─────────────────────────────────────────────
     def _after_retrieve(self, state: PipelineState) -> str:
-        """Route to degrade on a THIN slice.
+        """Route on the Hybrid grounding mode computed by `_retrieve_node`.
 
-        A slice is "thin" unless BOTH retrieval modes contributed (graphHops > 0
-        AND vectorMatches > 0 — the A2-R3 invariant) and it has at least one
-        candidate. Vector matches alone (e.g. char-gram noise over an unmatched
-        ask, with no member conditions / no resolved concepts to traverse) are
-        not trustworthy grounding for a personalized plan — degrade rather than
-        fabricate one.
+        `_relevance_mode` collapses the policy to graph_grounded | strong_vector |
+        thin; only `thin` degrades. (Conditional edges can't mutate state, so the
+        mode is computed in the node and merely consulted here.)
         """
-        slice_ = state.get("slice")
-        if slice_ is None:
-            return "degrade"
-        if len(slice_.candidateExercises) < THIN_CANDIDATE_FLOOR:
-            return "degrade"
-        if slice_.retrieval.graphHops <= 0 or slice_.retrieval.vectorMatches <= 0:
-            return "degrade"
-        return "generate"
+        return "degrade" if state.get("relevanceMode", "thin") == "thin" else "generate"
 
     def _after_generate(self, state: PipelineState) -> str:
         """Defense-in-depth gate: refuse any plan referencing a contraindicated id.
@@ -417,6 +460,8 @@ class RecommendationPipeline:
         workout: list[WorkoutBlock],
         recommendation: str,
         thin: bool,
+        duration: DurationBand | None = None,
+        relevance: str = "thin",
     ) -> RecommendationResponse:
         filtered_out = self._filtered_out_entries(slice_)
 
@@ -430,6 +475,7 @@ class RecommendationPipeline:
                 passed=True,
                 removedExerciseIds=list(slice_.contraindicatedExerciseIds),
                 thinContext=thin,
+                relevanceMode="thin" if thin else relevance,
             )
             return RecommendationResponse(
                 recommendation=recommendation,
@@ -446,7 +492,8 @@ class RecommendationPipeline:
         rec_id, reason = default_track(self._read, slice_.memberId)
         tracks = [
             self._build_track(slice_, band_id, recommended=(band_id == rec_id),
-                              reason=reason if band_id == rec_id else None)
+                              reason=reason if band_id == rec_id else None,
+                              duration=duration, relevance=relevance, thin=thin)
             for band_id in TRACK_ORDER
         ]
         recommended = next(t for t in tracks if t.recommended)
@@ -470,12 +517,16 @@ class RecommendationPipeline:
         band_id: TrackId,
         recommended: bool,
         reason: str | None,
+        duration: DurationBand | None,
+        relevance: str,
+        thin: bool,
     ) -> WorkoutTrack:
-        """One track: band-ordered SAME safe pool, band prescription, RE-ASSERTED
-        closure (0 contraindicated) + its OWN GraphPath-backed explanation."""
+        """One track: band-ordered SAME safe pool, band prescription sized to the
+        duration window, RE-ASSERTED closure (0 contraindicated) + its OWN
+        GraphPath-backed explanation."""
         band = BANDS[band_id]
         ordered = select_for_band(self._read, slice_.candidateExercises, band)
-        blocks = band_blocks(ordered, band)
+        blocks = band_blocks(ordered, band, duration)
 
         # RE-ASSERT the crown-jewel closure for THIS track: no placed exercise may
         # be in the contraindicated set. Defense-in-depth — the pool is already
@@ -501,7 +552,8 @@ class RecommendationPipeline:
             safety=SafetyFilterResult(
                 passed=True,
                 removedExerciseIds=list(slice_.contraindicatedExerciseIds),
-                thinContext=False,
+                thinContext=thin,
+                relevanceMode=relevance,
             ),
         )
 
@@ -841,7 +893,7 @@ class RecommendationPipeline:
 
 
 def recommend(
-    store: InMemoryGraph,
+    store: GraphStore,
     request: RecommendationRequest,
     practitioner_id: str = "prac_coach_sam",
     role_id: str = "role_coach",

@@ -17,12 +17,10 @@ F = TypeVar("F", bound=Callable[..., object])
 DEFERRED_ORACLE_IDS: frozenset[str] = frozenset(
     {
         "A-WG-04",
-        "B-CP-06",
         "B-CP-07",
         "B-CP-08",
         "B-CP-10",
         "B-CP-11",
-        "B-KG2-05",
         "B-KG2-07",
         "BS-07-AUTH",
         "NTH-01",
@@ -44,10 +42,12 @@ def oracle_md_path() -> Path:
 
 
 def oracle_deferred(reason: str) -> Callable[[F], F]:
-    """Mark a deferred spec item — fails loudly if the feature ships without updating."""
+    """Mark a deferred spec item — STRICT xfail so it fails LOUDLY (XPASS→FAIL) the
+    moment the feature ships, forcing the matrix row + this marker to be updated.
+    No silent XPASS: a deferred row that starts passing is an accounting error."""
 
     def decorator(fn: F) -> F:
-        marked = pytest.mark.xfail(strict=False, reason=reason)(fn)
+        marked = pytest.mark.xfail(strict=True, reason=reason)(fn)
         marked = pytest.mark.oracle(marked)
         return marked  # type: ignore[return-value]
 

@@ -58,7 +58,8 @@ emergency triage authority; standalone lab interpretation as medical verdict.
 
 ## Definition of done (program-level)
 
-See [DEFINITION_OF_DONE.md](./DEFINITION_OF_DONE.md).
+Program-level done criteria are enforced by the test suite — the spec oracle
+(`tests/test_assessment_oracle.py`) and the guardrail / redaction tests.
 
 ## Files touched (summary)
 

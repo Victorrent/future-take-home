@@ -50,7 +50,8 @@ export type MemberNodeType =
   | 'BiomarkerReading'  // resting HR, HRV, sleep, weight trend
   | 'LabPanel'          // blood panel + DEXA
   | 'ChatMessage'
-  | 'ChurnSignal';
+  | 'ChurnSignal'
+  | 'AssignedPlan';     // coach-finalized plan assigned to a member (POST /assign)
 export type MemberEdgeType =
   | 'HAS_INJURY'        // Member -> Injury           (cross-graph into movement/clinical)
   | 'HAS_GOAL'          // Member -> Goal
@@ -61,7 +62,9 @@ export type MemberEdgeType =
   | 'HAS_BIOMARKER'     // Member -> BiomarkerReading
   | 'HAS_LAB'           // Member -> LabPanel
   | 'SENT'              // Member -> ChatMessage
-  | 'FLAGGED_BY';       // Member -> ChurnSignal
+  | 'FLAGGED_BY'        // Member -> ChurnSignal
+  | 'HAS_ASSIGNED_PLAN' // Member -> AssignedPlan
+  | 'INCLUDES_EXERCISE';// AssignedPlan -> Exercise   (cross-graph)
 
 export type NodeType = MovementNodeType | MemberNodeType;
 export type EdgeType = MovementEdgeType | MemberEdgeType;
@@ -126,11 +129,16 @@ export interface RetrievedContextSlice {
   longitudinal?: LongitudinalSignals;     // adherence/biomarkers for personalization (A2-R20)
   provenance: GraphPath[];                // every path used to build this slice (A2-R5)
   prov?: ProvRecord[];                    // PROV-O records for the slice (A2-R16)
-  retrieval: { graphHops: number; vectorMatches: number };  // proves both modes contributed (A2-R3)
+  retrieval: {
+    graphHops: number;            // hops ATTEMPTED (pre-safety-filter) — high count ≠ grounded
+    vectorMatches: number;        // vector hits clearing the match floor
+    graphCandidateCount: number;  // POST-filter graph/both candidates — the grounding signal (A2-R3)
+    topVectorScore: number;       // strongest vector cosine — admits STRONG vector-only slices
+  };
 }
 
 // ── 6 · Generation + safety (feature_5) — A2-R4/R5/R11 ────────────────────────
-export interface RecommendationRequest { memberId: string; ask: string; timeWindowMin?: number; availableEquipment?: string[]; }  // equipment labels; when present, REPLACES the member's owned set for this session (eligibility + substitution). Composes with safety — never reintroduces a contraindicated exercise.
+export interface RecommendationRequest { memberId: string; ask: string; timeWindowMin?: number; availableEquipment?: string[]; }  // non-empty memberId/ask; timeWindowMin ∈ [5,120] (default 50) sizes the MAIN block; extra fields are REJECTED at the edge (extra="forbid", anti-IDOR). equipment labels REPLACE the owned set for this session; composes with safety — never reintroduces a contraindicated exercise.
 export interface ExplanationClaim { text: string; supportedBy: GraphPath; }   // A2-R5: traceable to graph
 export interface ExplanationTrace { claims: ExplanationClaim[]; }
 export interface WorkoutBlock { phase: 'warmup' | 'main' | 'cooldown'; exercises: { exerciseId: string; name: string; sets?: number; reps?: string; rest?: string }[]; }
@@ -155,11 +163,17 @@ export interface RecommendationResponse {
   safety: SafetyFilterResult;             // MIRRORS the recommended track
   tracks?: WorkoutTrack[];                // v1.2 · the three bands (de-load / standard / progress)
 }
+// A2-R26 · the coach's finalize action. POST /assign re-asserts the safety closure
+// server-side, so a finalized selection can never carry a contraindicated exercise.
+export interface AssignedPlanExercise { exerciseId: string; name: string; sets?: number; reps?: string; rest?: string; phase?: 'warmup' | 'main' | 'cooldown'; }
+export interface AssignPlanRequest { memberId: string; exercises: AssignedPlanExercise[]; runId?: string; title?: string; notes?: string; }
+export interface AssignedPlan { planId: string; memberId: string; assignedBy?: string; runId?: string; title: string; exercises: AssignedPlanExercise[]; droppedForSafety: string[]; assignedAt: string; notes?: string; productDisclaimer?: string; }
 /** A2-R11: filtering holds even on thin context; recover rather than guess. */
 export interface SafetyFilterResult {
   passed: boolean;
   removedExerciseIds: string[];           // filtered for contraindication (incl. bilateral pair / part-of)
   thinContext: boolean;                   // true ⇒ recommend conservatively / ask, do not fabricate
+  relevanceMode: 'graph_grounded' | 'strong_vector' | 'thin';  // WHY admitted: graph-selected, limited-relevance vector-only, or degraded
 }
 
 // ── 7 · Coach copilot (feature_6) — A2-R19: retrieval over member context ─────

@@ -60,7 +60,9 @@ class Copilot:
     member context is walked — the body memberId alone never selects PHI.
     """
 
-    def __init__(self, read_graph: ReadGraph, practitioner_id: str | None = None) -> None:
+    def __init__(self, read_graph: ReadGraph, practitioner_id: str | None) -> None:
+        # REQUIRED (no default): the caller MUST bind a server-side principal.
+        # `serves` fails closed on None, so an unbound copilot refuses every member.
         self._g = read_graph
         self._practitioner_id = practitioner_id
 
@@ -282,10 +284,8 @@ class Copilot:
             reasons = list(churn_node.props.get("reasons", []))
             churn = ChurnRisk(level=level, reasons=reasons)
             top = reasons[0] if reasons else "no reason recorded"
-            tasks.append(MorningBriefTask(
-                type="review_risk",
-                text=f"Review churn risk: level {level}. Top reason: {top}.",
-            ))
+            # Churn is surfaced once, via the `churn` field (CHURN RISK block) + its
+            # grounding path below — no duplicate review_risk task in the brief.
             grounded.append(self._path(
                 member, churn_node, churn_edges[0],
                 f"{name} -HAS_CHURN_SIGNAL-> {level} ({top})",
@@ -573,7 +573,7 @@ class Copilot:
 
 
 def answer_copilot(
-    store, query: CopilotQuery, practitioner_id: str | None = None
+    store, query: CopilotQuery, practitioner_id: str | None
 ) -> CopilotAnswer:
     """Convenience seam the API binds to (mirrors runtime.recommend).
 

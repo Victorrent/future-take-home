@@ -108,7 +108,7 @@ def test_members_returns_exactly_the_four_served(client) -> None:
     for m in body:
         assert {
             "memberId", "name", "age", "memberSince",
-            "goals", "injuries", "equipment", "sessionPref",
+            "goals", "goalsDetailed", "injuries", "equipment", "sessionPref", "biometrics",
         } == set(m.keys())
         assert m["name"] and m["age"] and m["memberSince"]
         assert m["goals"], "snapshot must carry the member's goals"
@@ -120,6 +120,25 @@ def test_members_returns_exactly_the_four_served(client) -> None:
     assert by_id[JORDAN]["injuries"][0]["region"] == "left knee"
     assert by_id[ALICIA]["injuries"][0]["region"] == "right shoulder"
     assert by_id[MILES]["injuries"][0]["region"] == "right ankle"
+
+    # Biometrics are WALKED node props (HAS_BIOMARKER / HAS_LAB_RESULT) surfaced for
+    # the dashboard recovery card — present when seeded, KEY-ABSENT when the scan is
+    # null. Never fabricated.
+    miles_bio = by_id[MILES]["biometrics"]
+    assert miles_bio["restingHrBpm"] == 52 and miles_bio["hrvMs"] == 72
+    assert miles_bio["bodyFatPct"] == 11.8 and miles_bio["leanMassKg"] == 70.4
+    assert miles_bio["dexaDate"] and len(miles_bio["weightTrendKg"]) >= 2
+    # Caleb's DEXA is null -> no body-composition keys, but point biomarkers remain.
+    caleb_bio = by_id[CALEB]["biometrics"]
+    assert "bodyFatPct" not in caleb_bio and "leanMassKg" not in caleb_bio
+    assert caleb_bio["restingHrBpm"] == 64 and caleb_bio["hrvMs"] == 38
+
+    # Structured goals (text + priority + target date) drive the goals/targets card —
+    # real seed data, not just the flattened text list.
+    jordan_goals = by_id[JORDAN]["goalsDetailed"]
+    assert jordan_goals and all(g.get("text") for g in jordan_goals)
+    assert any(g.get("targetDate") for g in jordan_goals), "goals must carry target dates"
+    assert {g.get("priority") for g in jordan_goals} <= {1, 2, None}
 
 
 # ── anti-IDOR: a fabricated, un-served member is forbidden + absent ───────────

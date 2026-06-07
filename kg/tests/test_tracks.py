@@ -22,13 +22,22 @@ from kg.runtime import RecommendationPipeline
 SEED_MEMBER = "mbr_01J8F3K9QZ7R6T2VNB4WXYH5C"  # Jordan Rivera — recovering left knee
 PRACTITIONER = "prac_coach_sam"
 ROLE = "role_coach"
+# A GRAPH-GROUNDED ask for Jordan: upper-body movement patterns survive her knee
+# closure, so the slice carries real graph candidates (not vector-only). The
+# tracks feature is exercised on a genuinely grounded plan — the recommended
+# track is still De-load (driven by her injury/sleep/adherence, not the ask).
+GROUNDED_ASK = "upper body push and pull session"
+# A knee-SAFE lower-body ask is, for Jordan, entirely vector-only (every
+# graph-reachable knee-loading exercise is contraindicated) → degrades. Used by
+# the closure-mutation test, where removing the closure makes those graph
+# candidates survive and leak.
 KNEE_ASK = "Build me a lower-body session that's safe for my knee"
 
 
 def _run(store=None):
     store = store or load_graph()
     pipe = RecommendationPipeline(store, generator=DeterministicStubGenerator())
-    req = RecommendationRequest(memberId=SEED_MEMBER, ask=KNEE_ASK, timeWindowMin=50)
+    req = RecommendationRequest(memberId=SEED_MEMBER, ask=GROUNDED_ASK, timeWindowMin=50)
     return pipe.run(req, practitioner_id=PRACTITIONER, role_id=ROLE), store
 
 

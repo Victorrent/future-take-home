@@ -62,7 +62,10 @@ graph traversal, not a prompt** — every other choice serves that, or is cut to
    the copilot surfaces labs **descriptively and coach-framed** (`_answer_labs` — QoQ, values, calm bands)
    but they stay **outside the safety/eligibility spine** — never gating exercise selection. Any lab/biomarker
    surface must be **descriptive + coach-framed**
-   (QoQ, values, calm bands) — never standalone clinical interpretation. Runtime guardrails
+   (QoQ, values, calm bands) — never standalone clinical interpretation. **Medication/GLP-1 handling**
+   follows the same boundary: a `Medication` node (`TAKES_MEDICATION`, e.g. semaglutide) is **coach-framed
+   context only** — an active GLP-1 grounds a training note (lean-mass / protein priority), never a
+   medication directive; the language policy bans start/stop/adjust-medication phrasing. Runtime guardrails
    (`kg.guardrails`, `docs/LANGUAGE_POLICY.yaml`) enforce banned CDS language; urgent symptoms
    short-circuit to an emergency disclaimer with no workout. API/UI carry `productDisclaimer`.
    *Reversal trigger:* regulated clinical decision support becomes in-scope → full SaMD quality system,

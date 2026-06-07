@@ -4,3 +4,14 @@
 .ruff_cache/
 __pycache__/
 *.py[cod]
+
+# Internal build-narrative / process docs — kept on disk (the oracle SUITE depends
+# on docs/ASSESSMENT_ORACLE.md + docs/GUARDRAILS_PLAN.md, which stay TRACKED) but
+# excluded from the submission.
+NEXT_STEPS.md
+docs/PHASE_0_POLICY.md
+docs/PHASE_1_DISCLOSURE.md
+docs/PHASE_2_RUNTIME.md
+docs/PHASE_3_TESTS.md
+docs/PHASE_5_OBSERVABILITY.md
+docs/DEFINITION_OF_DONE.md

@@ -78,6 +78,7 @@ MemberNodeType = Literal[
     "ImageAsset",
     "ChurnSignal",
     "Medication",
+    "AssignedPlan",
 ]
 MemberEdgeType = Literal[
     "HAS_GOAL",
@@ -94,6 +95,8 @@ MemberEdgeType = Literal[
     "HAS_IMAGE",
     "HAS_CHURN_SIGNAL",
     "TAKES_MEDICATION",
+    "HAS_ASSIGNED_PLAN",
+    "INCLUDES_EXERCISE",
 ]
 
 # ── 3 · Provenance / decisioning subgraph node + edge types ───────────────────
@@ -183,10 +186,19 @@ class ScoredExercise(BaseModel):
 
 
 class RetrievalStats(BaseModel):
-    """RetrievedContextSlice.retrieval — proves both modes contributed."""
+    """RetrievedContextSlice.retrieval — proves both modes contributed.
+
+    `graphHops` counts traversal hops ATTEMPTED (pre-safety-filter); a high count
+    with zero surviving graph candidates means every graph-reachable exercise was
+    contraindicated. `graphCandidateCount` is the POST-filter count of exercises
+    the graph actually surfaced — the load-bearing grounding signal. `topVectorScore`
+    is the best vector cosine, used to admit STRONG vector-only slices.
+    """
 
     graphHops: int
     vectorMatches: int
+    graphCandidateCount: int = 0
+    topVectorScore: float = 0.0
 
 
 class RetrievedContextSlice(BaseModel):
@@ -217,10 +229,24 @@ class RetrievedContextSlice(BaseModel):
 
 
 # ── 7 · Generation + safety ──────────────────────────────────────────────────
+# Duration window bounds (minutes) — a request outside this is rejected at the
+# edge. DEFAULT_TIME_WINDOW_MIN is the implicit window when the client omits one.
+MIN_TIME_WINDOW_MIN = 5
+MAX_TIME_WINDOW_MIN = 120
+DEFAULT_TIME_WINDOW_MIN = 50
+
+
 class RecommendationRequest(BaseModel):
-    memberId: str
-    ask: str
-    timeWindowMin: int | None = None
+    # extra="forbid": reject unknown body fields at the edge (no silent acceptance
+    # of a misspelled / injected field — anti-IDOR depth: practitionerId/roleId can
+    # never sneak in via the body).
+    model_config = {"extra": "forbid"}
+
+    memberId: str = Field(min_length=1)
+    ask: str = Field(min_length=1)
+    timeWindowMin: int | None = Field(
+        default=None, ge=MIN_TIME_WINDOW_MIN, le=MAX_TIME_WINDOW_MIN
+    )
     # Optional equipment override (labels, e.g. ["Dumbbell", "Kettlebell"]). When
     # present, REPLACES the member's owned-equipment set for this session's
     # eligibility + substitution. Composes with safety — never reintroduces a
@@ -243,11 +269,18 @@ class WorkoutBlock(BaseModel):
     exercises: list[WorkoutExercise] = Field(default_factory=list)
 
 
+RelevanceMode = Literal["graph_grounded", "strong_vector", "thin"]
+
+
 class SafetyFilterResult(BaseModel):
     passed: bool
     removedExerciseIds: list[str] = Field(default_factory=list)
     # true ⇒ recommend conservatively / ask, do not fabricate.
     thinContext: bool = False
+    # WHY the slice was admitted: a surviving graph/both candidate
+    # (graph_grounded), a strong vector-only top score (strong_vector), or neither
+    # (thin → degrade). Distinguishes graph-selected from limited-relevance picks.
+    relevanceMode: RelevanceMode = "thin"
 
 
 class FilteredOutEntry(BaseModel):
@@ -351,7 +384,75 @@ class ExerciseGraph(BaseModel):
     edges: list[ExerciseGraphEdge] = Field(default_factory=list)
 
 
+# ── 7c · Exercise alternatives (v1.2) — manual swap candidates for ONE member ──
+class ExerciseAlternative(BaseModel):
+    """One graph-grounded swap candidate: same movement pattern, equipment-eligible
+    for the member, injury-safe. `path` proves it — original -USES_PATTERN-> shared,
+    candidate -USES_PATTERN-> shared (2 edges) — so graphCitation renders the trace."""
+
+    exerciseId: str
+    name: str
+    sharedPattern: str
+    muscleGroups: list[str] = Field(default_factory=list)
+    path: GraphPath
+
+
+class ExerciseAlternatives(BaseModel):
+    """The full ranked alternative set for ONE exercise viewed for ONE member.
+    The server returns ALL valid alternatives; the 'not already in this plan'
+    filter is client state (the plan is a mutable client-side selection)."""
+
+    exerciseId: str
+    name: str
+    alternatives: list[ExerciseAlternative] = Field(default_factory=list)
+
+
 # ── 8 · Provenance write-path (explicit DecisionRun subgraph) ─────────────────
+class AssignedPlanExercise(BaseModel):
+    """One exercise in a coach-finalized AssignedPlan."""
+
+    model_config = {"extra": "forbid"}
+
+    exerciseId: str
+    name: str
+    sets: int | None = None
+    reps: str | None = None
+    rest: str | None = None
+    phase: Literal["warmup", "main", "cooldown"] | None = None
+
+
+class AssignPlanRequest(BaseModel):
+    """A coach finalizing a generated plan for a member (POST /assign).
+
+    The server RE-ASSERTS the safety closure: any submitted exercise that is
+    contraindicated for the member is dropped before persistence — a coach (or a
+    tampered client) can never assign past the deterministic safety spine.
+    """
+
+    model_config = {"extra": "forbid"}
+
+    memberId: str
+    exercises: list[AssignedPlanExercise] = Field(default_factory=list)
+    runId: str | None = None  # the DecisionRun this plan was generated from
+    title: str | None = None
+    notes: str | None = None
+
+
+class AssignedPlan(BaseModel):
+    """A persisted, coach-finalized plan assigned to a member."""
+
+    planId: str
+    memberId: str
+    assignedBy: str | None = None  # server-bound practitionerId
+    runId: str | None = None
+    title: str
+    exercises: list[AssignedPlanExercise] = Field(default_factory=list)
+    droppedForSafety: list[str] = Field(default_factory=list)  # exerciseIds the closure removed
+    assignedAt: str  # ISO-8601
+    notes: str | None = None
+    productDisclaimer: str | None = None
+
+
 class DecisionRun(BaseModel):
     """Persisted at generation time; one run per RecommendationRequest.
 

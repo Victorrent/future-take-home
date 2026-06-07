@@ -55,7 +55,9 @@ def test_explanation_is_graphpath_backed_trace():
 
     request = RecommendationRequest(
         memberId=SEED_MEMBER,
-        ask="Build me a lower-body session that's safe for my knee",
+        # Graph-grounded ask so the happy path selects exercises (a knee-SAFE
+        # lower-body ask is vector-only for Jordan and correctly degrades).
+        ask="upper body push and pull session",
         timeWindowMin=50,
     )
     response = pipeline.run(request, practitioner_id=PRACTITIONER, role_id=ROLE)
@@ -82,7 +84,9 @@ def test_explanation_has_claim_for_selected_and_excluded():
 
     request = RecommendationRequest(
         memberId=SEED_MEMBER,
-        ask="Build me a lower-body session that's safe for my knee",
+        # Graph-grounded ask so the happy path selects exercises AND Jordan's knee
+        # closure still supplies excluded claims.
+        ask="upper body push and pull session",
         timeWindowMin=50,
     )
     response = pipeline.run(request, practitioner_id=PRACTITIONER, role_id=ROLE)

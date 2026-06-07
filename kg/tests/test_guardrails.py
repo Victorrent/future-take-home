@@ -62,7 +62,8 @@ def test_emergency_disclaimer_constant():
 
 def test_copilot_seed_answers_pass_guardrails():
     store = load_graph()
-    cp = Copilot(store.read())
+    # Seed session coach — serves the seed member (auth fails closed; principal required).
+    cp = Copilot(store.read(), "prac_coach_01j8f3kh2np8r0vwxy3z4q")
     for prompt_id in ("morning_brief", "adherence_trend", "sleep_recovery"):
         answer = cp.answer(
             CopilotQuery(memberId="mbr_01J8F3K9QZ7R6T2VNB4WXYH5C", quickPromptId=prompt_id)

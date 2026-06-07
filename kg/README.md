@@ -11,7 +11,23 @@ recommendation (and exclusion) traces back to a concrete graph path.
 > regression-ladder substitution + an interactive equipment selector**, GraphRAG retrieval, the LangGraph
 > runtime, an explicit provenance subgraph, redacted observability, CDS/SaMD guardrails, a **grounded coach
 > copilot with live charts**, a **4-member caseload + switcher** (anti-IDOR), and a Future-brand coach
-> dashboard are **built and tested (187 passing)**. See [What's built vs. deferred](#whats-built-vs-deferred).
+> dashboard are **built and tested (208 passing)**. See [What's built vs. deferred](#whats-built-vs-deferred).
+
+## Quickstart — run locally
+
+**Prereq:** [`uv`](https://docs.astral.sh/uv/) (it provisions Python 3.11+ itself); **Docker** only for the full-stack path.
+
+```bash
+# One command — hermetic demo: in-memory graph, mock auth, no keys. Runs from any folder.
+./local_startup.sh                              # → http://localhost:8000
+
+# …or the explicit equivalents it wraps:
+uv run uvicorn api.main:app --reload            # no Docker (exactly what the script runs)
+cp .env.example .env && docker compose up       # full stack: Neo4j + API + UI  (or: ./local_startup.sh --docker)
+
+# Tests
+uv run pytest -q                                # 208 passing
+```
 
 ## Product boundary (non-regulatory coaching)
 
@@ -72,17 +88,36 @@ want for a safety-critical feature.
 The graph owns **concept resolution, deterministic safety, and provenance**; the LLM owns
 **orchestration and synthesis** — never the safety decision.
 
-## Run locally
+## Showing observability & live LLM
+
+The default request path is **hermetic and reproducible**: a deterministic generator builds the
+(graph-grounded, injury-safe) workout and spans are captured in-memory — so a reviewer needs **zero
+cloud credentials**. The production-realism paths are built, tested, and **enabled by env** (no code
+change), each fail-closed to the hermetic default when its env is absent.
+
+**Observability (Langfuse, redacted).** Spans cross a **default-deny** boundary — only allowlisted
+scalar fields (`runId`, `node`, `latency_ms`, `model_id`, `contraindicated_count`, gate/guardrail
+outcomes) are emitted; member data structurally cannot leak (`kg/src/kg/observability.py`,
+`tests/test_observability_redaction.py`).
 
 ```bash
-# Option A — one command (Neo4j + API + UI). Local secrets come from .env.
-cp .env.example .env && docker compose up   # → http://localhost:8000   (Langfuse: --profile observability)
+# Prove the redaction boundary without any infra:
+uv run pytest tests/test_observability_redaction.py -q
 
-# Option B — no Docker (in-memory graph; mock auth, synthetic data)
-uv run uvicorn api.main:app --reload   # → http://localhost:8000
+# Live spans in the Langfuse UI (http://localhost:3000, seeded from LANGFUSE_INIT_*):
+docker compose --profile observability up
+#   LANGFUSE_PUBLIC_KEY in .env wires the API tracer (LangfuseTracer); run a recommendation,
+#   then watch the redacted per-node spans. Unset → in-memory CapturingTracer (no export).
+```
 
-# Tests
-uv run pytest -q             # 187 passing (see Spec conformance)
+**Live LLM (Claude via Amazon Bedrock).** `BedrockGenerator` authenticates through the standard AWS
+credential chain (`aws sso login` / IAM role) — **no Anthropic/OpenRouter key** (those have no code
+path). Safety/provenance are identical to the stub; the model only authors the workout prose.
+
+```bash
+aws sso login                              # AWS creds in the standard chain
+export KG_LIVE_LLM=1 AWS_REGION=us-east-1  # opt in; BEDROCK_MODEL_ID overrides the model
+uv run uvicorn api.main:app                # /recommend now generates via Claude; unset → stub
 ```
 
 ## How AI was used to build this
@@ -101,13 +136,21 @@ builder rationalizes. Slices were parallelized along the frozen typed seam.
   a single leak is a page. (Today: re-asserted at generation + provenance-audited.)
 - **Resolver abstain rate & precision** — abstains are safe; silent mis-resolves are not. Track the
   ambiguous/unresolved share and sample for correctness.
-- **Retrieval mode contribution** — both `graphHops>0` and `vectorMatches>0`; a collapse to one mode
-  signals a regression.
+- **Grounding mode** — every recommendation carries a `relevanceMode` (`graph_grounded` /
+  `strong_vector` / `thin`) derived from the **post-filter** `graphCandidateCount` (surviving safe
+  candidates) and `topVectorScore` — never the *attempted* `graphHops`. **Only `graph_grounded`
+  auto-ships a plan** (`thinContext=false`); a `strong_vector` slice still surfaces its safe candidates
+  but flagged for the coach to review and finalize (`thinContext=true`, not graph-selected); a weak
+  vector-only slice (top < 0.30) degrades to empty manual review. A rising `strong_vector`/`thin`
+  share is the graph-coverage signal to watch.
 - **Latency p50/p95 ≤ ~5s** end-to-end (measured, not modeled).
 - **Redaction-leak rate — 0** member fields in traces/logs (allowlist + fail-closed; spot-scanned).
 
-**Failure modes & handling:** thin/empty safe set → **degrade** to a graph-filtered partial + "manual
-review" (never fabricate); LLM unavailable → same degrade (no cross-cloud failover); ambiguous ask →
+**Failure modes & handling:** no surviving safe graph candidate + only weak vector matches
+(`relevanceMode=thin`) → **degrade** to a graph-filtered partial + "manual review" (never fabricate); a
+strong vector-only match still surfaces its safe candidates but **flagged for the coach to review and
+finalize** (`thinContext=true`, not graph-selected) — never auto-shipped as a graph-grounded plan; LLM
+unavailable → same degrade (no cross-cloud failover); ambiguous ask →
 resolver **abstains** and asks; prompt-injection in member free-text → **cannot** flip safety (the
 decision is graph-edge-derived, free-text is quarantined).
 
@@ -185,11 +228,15 @@ exercise (the override composes with the safety closure).
 
 **Built (v1-core):** two-subgraph schema + ingestion · deterministic safety closure (mutation-proven) ·
 3-pass resolver + abstain (mutation-proven) · **equipment filtering + regression-ladder substitution** ·
-GraphRAG retrieval (graph+vector) · LangGraph runtime (degrade + retry) · generation +
+GraphRAG retrieval (graph+vector) · **Hybrid grounding policy** (graph-only auto-ship; post-filter
+`graphCandidateCount` + 0.30 vector floor → `relevanceMode`; vector-only surfaced for coach review, not
+shipped) · **duration-aware sizing** (time window → main count + per-move
+volume) · LangGraph runtime (degrade + retry) · generation +
 `DecisionRun`/`ProvenanceDecision` persistence · ontology/SKOS grounding (SNOMED/OPE/COPPER) ·
 GraphPath-backed explanations · redacted Langfuse observability · **CDS/SaMD guardrails pack** ·
 **grounded coach copilot** (quick-prompts + deterministic free-text intent router) · **live charts**
-(adherence/sleep/engagement from `GET /series`) · **GLP-1 / medication context** (`Medication` +
+(adherence/sleep/engagement from `GET /series`) · **recovery & biometrics card** (HRV / resting HR /
+DEXA / sleep — walked + coach-framed) · **GLP-1 / medication context** (`Medication` +
 `TAKES_MEDICATION`; an active med grounds a coach-framed brief task) · **multi-member caseload + switcher** (4 members,
 caseload-scoped, anti-IDOR) · **interactive equipment selector** (live re-substitution) · Future-brand
 coach dashboard (REST + single-page UI).
@@ -219,5 +266,7 @@ make oracle                                         # same, with summary line
 pytest -k oracle -q                                 # filter full suite
 ```
 
-Deferred items (full lab ingest/reasoning, free-form chat UI, mock login, etc.) use explicit `xfail` or
-`skip` — never a silent pass.
+Deferred items (free-form chat history/image UI, "what changed"/"compare weeks" prompts, goals/preferences
+as graph nodes, mock login) use explicit **strict** `xfail` or `skip` — never a silent pass, and a deferred
+row that starts passing FAILS the suite (forcing the matrix to be updated). Blood-panel + DEXA labs and the
+copilot charts surface are now implemented (no longer deferred).

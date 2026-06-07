@@ -28,7 +28,10 @@ MEMBER = "mbr_01J8F3K9QZ7R6T2VNB4WXYH5C"
 BARBELL_OWNER = "mbr_63QPAQSRH6V7HTE65HGSKDTQT5"
 PRACTITIONER = "prac_coach_01j8f3kh2np8r0vwxy3z4q"
 ROLE = "role_coach"
-UPPER_ASK = "upper body push and pull strength"
+# A GRAPH-GROUNDED ask for Alicia that surfaces barbell-requiring exercises: her
+# upper-body movement set is contraindicated/equipment-blocked (vector-only ⇒
+# degrades), but lunge/step-up patterns are grounded and have barbell variants.
+BARBELL_ASK = "lower body lunge and step up session"
 
 
 def _g():
@@ -76,6 +79,10 @@ def test_substitute_is_same_pattern_eligible_and_injury_safe():
         sub_pats = {e.to for e in g.out_edges(sub.exerciseId, "USES_PATTERN")}
         assert pats & sub_pats, "substitute must share a movement pattern (the ladder rung)"
     assert found, "expected >=1 substitutable barbell exercise for Jordan"
+    # Pin the EXACT chosen id for the canonical barbell case — the property asserts
+    # above would mask a wrong-but-plausible pick after the ranking-core extraction.
+    pinned = substitute(g, "0b3178cf-bf89-45a3-bfb0-27310ef6ef38", owned, contra)
+    assert pinned is not None and pinned.exerciseId == "1465f189-eb62-410d-a73e-590a84693dd0"
 
 
 def test_scales_down_to_bodyweight_when_no_equipment():
@@ -125,7 +132,7 @@ def test_override_owner_full_set_can_surface_barbell_exercises():
     resp = recommend(
         store,
         RecommendationRequest(
-            memberId=BARBELL_OWNER, ask=UPPER_ASK, timeWindowMin=50,
+            memberId=BARBELL_OWNER, ask=BARBELL_ASK, timeWindowMin=50,
             availableEquipment=_owned_labels(g, BARBELL_OWNER),
         ),
         practitioner_id=PRACTITIONER, role_id=ROLE,
@@ -152,7 +159,7 @@ def test_override_excluding_barbell_drops_barbell_exercises_and_stays_safe():
     resp = recommend(
         store,
         RecommendationRequest(
-            memberId=BARBELL_OWNER, ask=UPPER_ASK, timeWindowMin=50,
+            memberId=BARBELL_OWNER, ask=BARBELL_ASK, timeWindowMin=50,
             availableEquipment=without_barbell,
         ),
         practitioner_id=PRACTITIONER, role_id=ROLE,

@@ -56,7 +56,7 @@ Run `uv run pytest tests/test_assessment_oracle.py -v` for live pass/fail/skip/x
 | B-CP-03 | ASSESSMENT · B | Adherence trending (declining for seed) | `tests/test_assessment_oracle.py::test_oracle_B_CP_03_adherence_declining_trend` | implemented | Graph-derived trend |
 | B-CP-04 | ASSESSMENT · B | Sleep this week grounded in biomarker series | `tests/test_assessment_oracle.py::test_oracle_B_CP_04_sleep_series_grounded` | implemented | `SleepSummary` only |
 | B-CP-05 | ASSESSMENT · B | Quick-prompt palette | `tests/test_assessment_oracle.py::test_oracle_B_CP_05_quick_prompt_palette` | implemented | 3 frozen prompts |
-| B-CP-06 | ASSESSMENT · B | Charts: plot adherence, message pattern, compare weeks | `tests/test_assessment_oracle.py::test_oracle_B_CP_06_charts_rendered` | deferred | No chart renderer |
+| B-CP-06 | ASSESSMENT · B | Charts: plot adherence, message pattern | `tests/test_assessment_oracle.py::test_oracle_B_CP_06_charts_rendered` | implemented | `<canvas>` chart renderer in UI |
 | B-CP-07 | ASSESSMENT · B | Past chat history visible | `tests/test_assessment_oracle.py::test_oracle_B_CP_07_chat_history_ui` | deferred | JSON only |
 | B-CP-08 | ASSESSMENT · B | Past chat images visible | `tests/test_assessment_oracle.py::test_oracle_B_CP_08_chat_images` | deferred | Not ingested |
 | B-CP-09 | ASSESSMENT · B | Answers grounded in member data, not invented | `tests/test_assessment_oracle.py::test_oracle_B_CP_09_answers_grounded_not_invented` | implemented | `groundedIn` paths |
@@ -87,7 +87,7 @@ Run `uv run pytest tests/test_assessment_oracle.py -v` for live pass/fail/skip/x
 | B-KG2-02 | ASSESSMENT · KG2 | Adherence + churn signals ingested | `tests/test_assessment_oracle.py::test_oracle_B_KG2_02_adherence_and_churn_ingested` | implemented | |
 | B-KG2-03 | ASSESSMENT · KG2 | Sleep biomarker ingested | `tests/test_assessment_oracle.py::test_oracle_B_KG2_03_sleep_biomarker_ingested` | implemented | HRV/RHR not ingested |
 | B-KG2-04 | ASSESSMENT · KG2 | Workout history ingested | `tests/test_assessment_oracle.py::test_oracle_B_KG2_04_workout_history_sessions` | implemented | `WorkoutSession` nodes |
-| B-KG2-05 | ASSESSMENT · KG2 | Blood panel + DEXA in graph | `tests/test_assessment_oracle.py::test_oracle_B_KG2_05_labs_dexa_in_graph` | deferred | JSON only per PHASE_4 |
+| B-KG2-05 | ASSESSMENT · KG2 | Blood panel + DEXA in graph | `tests/test_assessment_oracle.py::test_oracle_B_KG2_05_labs_dexa_in_graph` | implemented | `LabResult`/`Biomarker` nodes ingested |
 | B-KG2-06 | ASSESSMENT · KG2 | Coach↔member chat history in graph | `tests/test_assessment_oracle.py::test_oracle_B_KG2_06_chat_history_in_json_only` | partial | Asserts absence in graph |
 | B-KG2-07 | ASSESSMENT · KG2 | Goals/preferences as graph nodes | `tests/test_assessment_oracle.py::test_oracle_B_KG2_07_goals_preferences_graph_nodes` | deferred | JSON fields only |
 

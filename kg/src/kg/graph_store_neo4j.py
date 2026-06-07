@@ -142,8 +142,15 @@ class Neo4jReadGraph:
         return [e.to for e in self.out_edges(node_id, edge_type)]
 
     def node_count(self) -> int:
-        """Total KGNode count — the idempotency guard for boot-time seeding."""
+        """Total KGNode count — coarse boot-time signal."""
         rows = self._run("MATCH (n:KGNode) RETURN count(n) AS c")
+        return int(rows[0]["c"]) if rows else 0
+
+    def type_count(self, node_type: NodeType) -> int:
+        """Count of KGNodes of one type — the per-family seed-completeness signal."""
+        rows = self._run(
+            "MATCH (n:KGNode {type: $type}) RETURN count(n) AS c", type=node_type
+        )
         return int(rows[0]["c"]) if rows else 0
 
 
@@ -333,18 +340,21 @@ class Neo4jGraph:
     def write(self) -> Neo4jWriteGraph:
         return self._write
 
-    def seed_if_empty(self) -> Neo4jGraph:
-        """Idempotently materialise the seed graph (no-op once populated).
+    def seed_if_incomplete(self) -> Neo4jGraph:
+        """Idempotently materialise the seed graph, CONVERGING a partial seed.
 
-        Guards on the KGNode count so a restart against a persisted volume does
-        NOT re-ingest. The ingest itself MERGEs by id, so even a partial seed
-        converges; the count guard just skips the work on the common warm path.
-        Returns self for fluent boot-time use.
+        A `node_count() == 0` guard is WRONG: a crash mid-seed (or a schema bump
+        that adds nodes) leaves a NON-empty but INCOMPLETE volume that the
+        empty-check skips forever. Instead we compare the persisted Exercise count
+        to the catalog's expected count (the seed manifest's most stable family,
+        the oracle's 50-exercise invariant): any shortfall re-runs `populate_graph`,
+        which MERGEs by id and converges idempotently. Returns self for fluent boot.
         """
-        from kg.ingest import populate_graph  # lazy — keeps the import graph clean
+        from kg.ingest import EXERCISES_PATH, populate_graph  # lazy — clean import graph
 
         self._write.ensure_constraints()
-        if self._read.node_count() == 0:
+        expected_exercises = len(json.loads(EXERCISES_PATH.read_text()))
+        if self._read.type_count("Exercise") < expected_exercises:
             populate_graph(self._write)
         return self
 

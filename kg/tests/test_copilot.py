@@ -42,6 +42,9 @@ from kg.ingest import load_graph
 from kg.models import CopilotQuery, GraphEdge, GraphNode, GraphPath, MemberEdgeType
 
 SEED_MEMBER = "mbr_01J8F3K9QZ7R6T2VNB4WXYH5C"  # Jordan Rivera (seed), declining adherence
+# The seed session coach — serves every seed member. `serves` fails closed, so an
+# explicit principal is REQUIRED (no implicit-trust path).
+COACH = "prac_coach_01j8f3kh2np8r0vwxy3z4q"
 PROMPT_IDS = ("morning_brief", "adherence_trend", "sleep_recovery")
 
 # Ground-truth seed facts (from data/member-context.json) the answers must mirror.
@@ -68,7 +71,7 @@ TREND_WORDS = ("improving", "declining", "flat")
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def _copilot() -> Copilot:
     store = load_graph()
-    return Copilot(store.read())  # PoLP: copilot gets ONLY the read handle.
+    return Copilot(store.read(), COACH)  # PoLP: copilot gets ONLY the read handle.
 
 
 def _query(prompt_id: str, member_id: str = SEED_MEMBER) -> CopilotQuery:
@@ -130,6 +133,14 @@ def _store_without_edge_type(member_id: str, edge_type: str) -> InMemoryGraph:
                     {"from": edge.from_, "to": edge.to, "type": edge.type}
                 )
             )
+
+    # Preserve the caseload edge so the bound coach still SERVES the member (auth
+    # fails closed otherwise) — the mutation under test is the withheld member
+    # relationship, not authorization.
+    _copy_node(COACH)
+    w.add_edge(
+        GraphEdge.model_validate({"from": COACH, "to": member_id, "type": "FOR_MEMBER"})
+    )
     return clone
 
 
@@ -205,7 +216,7 @@ def test_adherence_answer_reads_only_walked_pcts():
 def test_sleep_answer_matches_summary_props():
     store = load_graph()
     read = store.read()
-    answer = Copilot(read).answer(_query("sleep_recovery"))
+    answer = Copilot(read, COACH).answer(_query("sleep_recovery"))
 
     assert answer.answer
     assert answer.thinContext is False
@@ -231,13 +242,13 @@ def test_sleep_answer_matches_summary_props():
 # ── Test 4 — NO FABRICATION, mutation-provable: remove the ChurnSignal ────────
 def test_no_fabrication_mutation_provable_remove_churn_signal():
     # With the ChurnSignal present, the morning brief surfaces churn.
-    present = Copilot(load_graph().read()).answer(_query("morning_brief"))
+    present = Copilot(load_graph().read(), COACH).answer(_query("morning_brief"))
     assert present.churn is not None, "un-mutated graph must produce churn (grounded)"
     assert present.churn.level == SEED_CHURN_LEVEL
 
     # Withhold the HAS_CHURN_SIGNAL edge -> the answer MUST flip, never fabricate.
     mutated_store = _store_without_edge_type(SEED_MEMBER, "HAS_CHURN_SIGNAL")
-    mutated = Copilot(mutated_store.read()).answer(_query("morning_brief"))
+    mutated = Copilot(mutated_store.read(), COACH).answer(_query("morning_brief"))
 
     assert mutated.churn is None, "no ChurnSignal walked ⇒ churn MUST be None"
     assert mutated.thinContext is True, "missing churn signal ⇒ thinContext"
@@ -253,7 +264,9 @@ def test_no_fabrication_mutation_provable_remove_churn_signal():
 
 # ── Test 5 — thinContext on absent adherence (no fabricated trend) ────────────
 def test_thin_context_on_absent_adherence():
-    # A member node with NO AdherencePoint edges (custom fixture via WriteGraph).
+    # A member node with NO AdherencePoint edges (custom fixture via WriteGraph),
+    # but ON the bound coach's caseload so auth admits it and the GROUNDING logic
+    # (not authz) is what's under test.
     store = InMemoryGraph()
     w = store.write()
     w.add_node(
@@ -262,8 +275,10 @@ def test_thin_context_on_absent_adherence():
             props={"name": "Jordan Rivera"},
         )
     )
+    w.add_node(GraphNode(id=COACH, graph="member_context", type="Practitioner", props={}))
+    w.add_edge(GraphEdge.model_validate({"from": COACH, "to": SEED_MEMBER, "type": "FOR_MEMBER"}))
 
-    answer = Copilot(store.read()).answer(_query("adherence_trend"))
+    answer = Copilot(store.read(), COACH).answer(_query("adherence_trend"))
 
     assert answer.groundedIn == [], "no adherence points ⇒ no grounded paths"
     assert answer.thinContext is True
@@ -274,14 +289,18 @@ def test_thin_context_on_absent_adherence():
     )
 
 
-# ── Test 6 — thinContext on an unknown member (all 3 prompts, no crash) ───────
-def test_thin_context_on_unknown_member():
+# ── Test 6 — an off-caseload member is REFUSED, not a thin-context oracle ──────
+def test_off_caseload_member_is_refused_not_thin_context():
+    """Auth fails closed: a member NOT on the bound coach's caseload (here, one that
+    doesn't exist) is REFUSED before any walk — so an attacker can't use the
+    thin-context response as a member-existence oracle. The refusal carries no id."""
+    from kg.copilot import CopilotForbiddenError
+
     cp = _copilot()
     for prompt_id in PROMPT_IDS:
-        answer = cp.answer(_query(prompt_id, member_id="mbr_DOES_NOT_EXIST"))
-        assert answer.thinContext is True, f"{prompt_id}: unknown member ⇒ thinContext"
-        assert answer.groundedIn == [], f"{prompt_id}: unknown member ⇒ no paths"
-        assert answer.answer, f"{prompt_id}: must give an honest non-empty answer"
+        with pytest.raises(CopilotForbiddenError) as exc:
+            cp.answer(_query(prompt_id, member_id="mbr_DOES_NOT_EXIST"))
+        assert "mbr_DOES_NOT_EXIST" not in str(exc.value), "refusal must leak no member id"
 
 
 # ── Test 7 — determinism: same query twice ⇒ byte-identical answer+grounding ──
@@ -308,7 +327,7 @@ def test_polp_copilot_takes_only_readgraph():
     assert not hasattr(read, "persist_decision_run"), "read handle must expose no writer"
 
     # Constructs and answers from the read handle alone (never needs store.write()).
-    answer = answer_copilot(store, _query("morning_brief"))
+    answer = answer_copilot(store, _query("morning_brief"), practitioner_id=COACH)
     assert answer.answer
 
     # The copilot module imports no WriteGraph (string check, like existing PoLP

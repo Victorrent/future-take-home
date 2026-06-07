@@ -43,9 +43,14 @@ def test_pipeline_excludes_contraindicated_and_persists_run():
     contraindicated = global_contraindicated(read, SEED_MEMBER)
     assert contraindicated, "seed member must have a non-empty contraindication closure"
 
+    # A GRAPH-GROUNDED ask (upper-body patterns survive Jordan's knee closure) so
+    # the happy path synthesizes a real plan; her knee closure is non-empty
+    # regardless of the ask, so the "no contraindicated id leaks" assertions still
+    # bite. A knee-SAFE lower-body ask is, for Jordan, entirely vector-only and
+    # correctly degrades (see test_degrade_paths) — not the happy path under test.
     request = RecommendationRequest(
         memberId=SEED_MEMBER,
-        ask="Build me a lower-body session that's safe for my knee",
+        ask="upper body push and pull session",
         timeWindowMin=50,
     )
     response = pipeline.run(request, practitioner_id=PRACTITIONER, role_id=ROLE)

@@ -12,9 +12,11 @@ from kg.copilot import Copilot
 from kg.graph_store import InMemoryGraph
 from kg.guardrails import check_banned_language
 from kg.ingest import load_graph, medication_id
-from kg.models import CopilotQuery, GraphNode
+from kg.models import CopilotQuery, GraphEdge, GraphNode
 
 JORDAN = "mbr_01J8F3K9QZ7R6T2VNB4WXYH5C"  # seed member, on GLP-1
+# Seed session coach — serves every seed member (auth fails closed; principal required).
+COACH = "prac_coach_01j8f3kh2np8r0vwxy3z4q"
 
 # Member out-edge types the morning brief walks (the medication one is withheld
 # in the mutation test to prove the task is reconstructed, never fabricated).
@@ -45,6 +47,10 @@ def _store_without_edge_type(member_id: str, edge_type: str) -> InMemoryGraph:
             if child is not None:
                 _copy(child)
             w.add_edge(edge)
+    # Preserve the caseload edge so the bound coach still serves the member
+    # (auth fails closed; the mutation under test is the withheld edge, not authz).
+    w.add_node(GraphNode(id=COACH, graph="member_context", type="Practitioner", props={}))
+    w.add_edge(GraphEdge.model_validate({"from": COACH, "to": member_id, "type": "FOR_MEMBER"}))
     return clone
 
 
@@ -65,7 +71,7 @@ def test_glp1_is_a_walkable_medication_node():
 
 # ── morning brief: surfaced as a grounded, coach-framed task ───────────────────
 def test_morning_brief_surfaces_grounded_medication_task():
-    answer = Copilot(load_graph().read()).answer(_query())
+    answer = Copilot(load_graph().read(), COACH).answer(_query())
 
     assert answer.brief is not None
     med_tasks = [t for t in answer.brief.tasks if t.type == "medication"]
@@ -82,7 +88,7 @@ def test_morning_brief_surfaces_grounded_medication_task():
 
 # ── CDS boundary: coach-framed, never a medication directive ───────────────────
 def test_medication_surface_is_cds_boundary_safe():
-    answer = Copilot(load_graph().read()).answer(_query())
+    answer = Copilot(load_graph().read(), COACH).answer(_query())
     assert check_banned_language(answer.answer).passed, (
         "brief answer must not direct medication changes / prescribe / diagnose"
     )
@@ -94,11 +100,11 @@ def test_medication_surface_is_cds_boundary_safe():
 
 # ── no fabrication: drop the edge -> the task disappears (mutation-proof) ──────
 def test_medication_task_vanishes_when_edge_withheld():
-    present = Copilot(load_graph().read()).answer(_query())
+    present = Copilot(load_graph().read(), COACH).answer(_query())
     assert any(t.type == "medication" for t in present.brief.tasks)
 
     mutated = _store_without_edge_type(JORDAN, "TAKES_MEDICATION")
-    after = Copilot(mutated.read()).answer(_query())
+    after = Copilot(mutated.read(), COACH).answer(_query())
     assert not any(
         t.type == "medication" for t in (after.brief.tasks if after.brief else [])
     ), "medication task must be reconstructed from the graph, not fabricated"

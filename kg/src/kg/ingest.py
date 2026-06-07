@@ -394,6 +394,11 @@ def ingest_member_context(w: WriteGraph, member: dict, seen: set[str]) -> str:
         age=profile.get("age"),
         member_since=profile.get("member_since"),
         goals=[g["text"] for g in member.get("goals", []) if g.get("text")],
+        goals_detailed=[
+            {"text": g["text"], "priority": g.get("priority"), "targetDate": g.get("target_date")}
+            for g in member.get("goals", [])
+            if g.get("text")
+        ],
         session_pref=member.get("preferences", {}).get("preferred_session_minutes"),
     )
 

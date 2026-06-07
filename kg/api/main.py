@@ -25,6 +25,8 @@ synthesizes straight from the graph slice).
 from __future__ import annotations
 
 import os
+import uuid
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -36,6 +38,7 @@ from fastapi.staticfiles import StaticFiles
 from kg.audit import audit
 from kg.auth import serves
 from kg.copilot import CopilotForbiddenError, answer_copilot
+from kg.equipment import alternatives, owned_equipment
 from kg.exercise_graph import exercise_graph
 from kg.graph_store import GraphStore
 from kg.guardrails import PRODUCT_DISCLAIMER
@@ -47,7 +50,16 @@ from kg.identity import (
     resolve_principal,
 )
 from kg.ingest import load_graph
-from kg.models import CopilotQuery, RecommendationRequest
+from kg.models import (
+    AssignedPlan,
+    AssignPlanRequest,
+    CopilotQuery,
+    ExerciseAlternatives,
+    GraphEdge,
+    GraphNode,
+    RecommendationRequest,
+)
+from kg.retrieve import global_contraindicated
 from kg.runtime import recommend
 from kg.series import member_series
 
@@ -79,8 +91,9 @@ def get_store() -> GraphStore:
 
       * If NEO4J_URI + NEO4J_USER + NEO4J_PASSWORD are all set, build the live
         Neo4j-backed store (`kg.graph_store_neo4j.Neo4jGraph.from_env`) and seed
-        it idempotently — `seed_if_empty()` MERGEs the deterministic seed and is
-        a no-op once the volume is populated (guarded on a KGNode MATCH count).
+        it idempotently — `seed_if_incomplete()` MERGEs the deterministic seed and
+        CONVERGES a partial seed (guarded on the catalog Exercise-count manifest,
+        not a misleading "any node exists" check).
       * Otherwise fall back to the in-memory networkx store — the DEFAULT, which
         keeps the whole test suite hermetic (no live Neo4j on the test path).
 
@@ -91,9 +104,33 @@ def get_store() -> GraphStore:
     if os.getenv("NEO4J_URI") and os.getenv("NEO4J_USER") and os.getenv("NEO4J_PASSWORD"):
         from kg.graph_store_neo4j import Neo4jGraph
 
-        return Neo4jGraph.from_env().seed_if_empty()
+        return Neo4jGraph.from_env().seed_if_incomplete()
     store: GraphStore = load_graph()
     return store
+
+
+def _request_tracer():
+    """Live Langfuse export when LANGFUSE_PUBLIC_KEY is set (the export itself is
+    fail-closed: a no-op if the SDK/host is unreachable). Otherwise None → the
+    pipeline's in-memory CapturingTracer, so the default request path stays
+    hermetic (no network) exactly as before."""
+    if os.getenv("LANGFUSE_PUBLIC_KEY"):
+        from kg.observability import LangfuseTracer
+
+        return LangfuseTracer()
+    return None
+
+
+def _request_generator():
+    """Live Claude via Bedrock when KG_LIVE_LLM is truthy (requires AWS creds in
+    the standard credential chain). Otherwise None → the DeterministicStubGenerator,
+    the reproducible default. Safety/provenance are identical either way — the model
+    only writes the workout, the safety closure is graph traversal."""
+    if os.getenv("KG_LIVE_LLM", "").strip().lower() not in ("", "0", "false", "no"):
+        from kg.generate import BedrockGenerator
+
+        return BedrockGenerator()
+    return None
 
 
 app = FastAPI(
@@ -171,6 +208,8 @@ def recommend_endpoint(
         request,
         practitioner_id=principal.practitioner_id,
         role_id=principal.role_id,
+        generator=_request_generator(),
+        tracer=_request_tracer(),
     )
     # GENERIC dump — do not reshape `explanation` (or any field) by hand. by_alias
     # so GraphEdge.source serializes under "from" per the frozen seam.
@@ -178,6 +217,85 @@ def recommend_endpoint(
     if not payload.get("productDisclaimer"):
         payload["productDisclaimer"] = PRODUCT_DISCLAIMER
     return JSONResponse(content=payload)
+
+
+@app.post("/assign")
+def assign_endpoint(
+    request: AssignPlanRequest,
+    principal: Principal = Depends(require_principal),
+) -> JSONResponse:
+    """Finalize a generated plan for a member — the coach's PRIMARY action.
+
+    Caseload-authorized like /recommend (the body memberId is authorized against
+    the server-bound caller; off-caseload is 403 with zero PHI). The server
+    **re-asserts the deterministic safety closure**: any submitted exercise that
+    is contraindicated for THIS member is dropped before persistence, so a coach
+    (or a tampered client) can never assign past the safety spine. Persists one
+    AssignedPlan node + HAS_ASSIGNED_PLAN / INCLUDES_EXERCISE edges (PoLP write).
+    """
+    store = get_store()
+    read = store.read()
+    allowed = serves(read, principal.practitioner_id, request.memberId)
+    audit(
+        "assign",
+        practitioner_id=principal.practitioner_id,
+        role_id=principal.role_id,
+        member_id=request.memberId,
+        outcome="allowed" if allowed else "forbidden",
+    )
+    if not allowed:
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "forbidden: member is not on the caller's caseload"},
+        )
+
+    excluded = global_contraindicated(read, request.memberId)
+
+    def _is_exercise(eid: str) -> bool:
+        n = read.get_node(eid)
+        return n is not None and n.type == "Exercise"
+
+    kept = [
+        e for e in request.exercises
+        if e.exerciseId not in excluded and _is_exercise(e.exerciseId)
+    ]
+    dropped = [e.exerciseId for e in request.exercises if e.exerciseId in excluded]
+
+    plan = AssignedPlan(
+        planId="plan_" + uuid.uuid4().hex[:16],
+        memberId=request.memberId,
+        assignedBy=principal.practitioner_id,
+        runId=request.runId,
+        title=request.title or "Assigned plan",
+        exercises=kept,
+        droppedForSafety=dropped,
+        assignedAt=datetime.now(UTC).isoformat(),
+        notes=request.notes,
+        productDisclaimer=PRODUCT_DISCLAIMER,
+    )
+
+    writer = store.write()
+    writer.add_node(
+        GraphNode(
+            id=plan.planId,
+            graph="member_context",
+            type="AssignedPlan",
+            props=plan.model_dump(),
+        )
+    )
+    writer.add_edge(
+        GraphEdge.model_validate(
+            {"from": request.memberId, "to": plan.planId, "type": "HAS_ASSIGNED_PLAN"}
+        )
+    )
+    for entry in kept:
+        writer.add_edge(
+            GraphEdge.model_validate(
+                {"from": plan.planId, "to": entry.exerciseId, "type": "INCLUDES_EXERCISE"}
+            )
+        )
+
+    return JSONResponse(content=plan.model_dump())
 
 
 @app.post("/copilot")
@@ -265,15 +383,53 @@ def _member_snapshot(g: Any, member_id: str) -> dict[str, Any] | None:
         for eid in g.neighbors(member_id, "OWNS_EQUIPMENT")
         if (e := g.get_node(eid)) is not None and e.props.get("label")
     )
+    bios = [
+        n for e in g.out_edges(member_id, "HAS_BIOMARKER")
+        if (n := g.get_node(e.to)) is not None
+    ]
+    labs = [
+        n for e in g.out_edges(member_id, "HAS_LAB_RESULT")
+        if (n := g.get_node(e.to)) is not None
+    ]
+    by_name = lambda nodes, label: next(  # noqa: E731
+        (n.props.get("value") for n in nodes if n.props.get("name") == label), None
+    )
+    weight_trend = sorted(
+        (
+            {"date": n.props.get("date"), "kg": n.props.get("value")}
+            for n in bios
+            if n.props.get("series") == "weight_trend"
+        ),
+        key=lambda s: str(s["date"]),
+    )
+    biometrics = {
+        k: v
+        for k, v in {
+            "restingHrBpm": by_name(bios, "Resting HR"),
+            "hrvMs": by_name(bios, "HRV"),
+            "bodyFatPct": by_name(labs, "Body fat"),
+            "leanMassKg": by_name(labs, "Lean mass"),
+        }.items()
+        if v is not None
+    }
+    if weight_trend:
+        biometrics["weightTrendKg"] = weight_trend
+    if "bodyFatPct" in biometrics or "leanMassKg" in biometrics:
+        biometrics["dexaDate"] = next(
+            (n.props.get("date") for n in labs if n.props.get("name") in ("Body fat", "Lean mass")),
+            None,
+        )
     return {
         "memberId": member_id,
         "name": p.get("name"),
         "age": p.get("age"),
         "memberSince": p.get("member_since"),
         "goals": list(p.get("goals") or []),
+        "goalsDetailed": list(p.get("goals_detailed") or []),
         "injuries": injuries,
         "equipment": equipment,
         "sessionPref": p.get("session_pref"),
+        "biometrics": biometrics,
     }
 
 
@@ -335,6 +491,55 @@ def exercise_graph_endpoint(
     if graph is None:
         return JSONResponse(status_code=404, content={"detail": "exercise not found"})
     return JSONResponse(content=graph.model_dump(by_alias=True))
+
+
+@app.get("/exercise/{exercise_id}/alternatives")
+def exercise_alternatives_endpoint(
+    exercise_id: str,
+    memberId: str,
+    principal: Principal = Depends(require_principal),
+) -> JSONResponse:
+    """Graph-grounded manual-swap candidates for ONE exercise + ONE member (v1.2).
+
+    Caseload-authorized against the SERVER-BOUND caller (anti-IDOR), identical to
+    the other PHI surfaces: off-caseload is 403 (generic, zero PHI) and the audit
+    fires on the denial too. 404 when the exercise id is unknown — kept distinct
+    from 200-with-empty-list (known exercise, no eligible-safe sibling).
+
+    `available` is the member's REAL owned set (owned_equipment), NOT a session
+    availableEquipment override: this per-row coach action has no session-equipment
+    context, and /assign re-asserts ONLY the safety closure — never equipment — so
+    owned is the one choice that keeps a swap from persisting gear the member does
+    not own. `contraindicated` is global_contraindicated re-derived live (never a
+    stored/cached set), so a newly-added condition is always respected."""
+    store = get_store()
+    read = store.read()
+    allowed = serves(read, principal.practitioner_id, memberId)
+    audit(
+        "exercise_alternatives",
+        practitioner_id=principal.practitioner_id,
+        role_id=principal.role_id,
+        member_id=memberId,
+        outcome="allowed" if allowed else "forbidden",
+    )
+    if not allowed:
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "forbidden: member is not on the caller's caseload"},
+        )
+    ex = read.get_node(exercise_id)
+    if ex is None or ex.type != "Exercise":
+        return JSONResponse(status_code=404, content={"detail": "exercise not found"})
+    alts = alternatives(
+        read, exercise_id,
+        owned_equipment(read, memberId),
+        global_contraindicated(read, memberId),
+    )
+    payload = ExerciseAlternatives(
+        exerciseId=exercise_id, name=str(ex.props.get("name") or exercise_id),
+        alternatives=alts,
+    )
+    return JSONResponse(content=payload.model_dump(by_alias=True))
 
 
 # ── Static single-page UI ─────────────────────────────────────────────────────

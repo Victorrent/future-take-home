@@ -54,7 +54,7 @@ def _all_exercise_ids(resp: dict) -> set[str]:
     return ids
 
 
-# ── 1·2·3·4·5 — happy path: knee-safe ask, no contraindicated id leaks ────────
+# ── 1·2·3·4·5 — happy path: graph-grounded ask, no contraindicated id leaks ───
 def test_recommend_seed_member_is_structured_and_leaks_no_contraindication(client):
     contraindicated = global_contraindicated(get_store().read(), SEED_MEMBER)
     assert contraindicated, "seed member must have a non-empty contraindication closure"
@@ -62,8 +62,11 @@ def test_recommend_seed_member_is_structured_and_leaks_no_contraindication(clien
     res = client.post(
         "/recommend",
         json={
+            # Graph-grounded ask: upper-body patterns survive Jordan's knee closure,
+            # so the slice carries real graph candidates (not vector-only). Her knee
+            # closure is non-empty regardless, so the no-leak assertions still bite.
             "memberId": SEED_MEMBER,
-            "ask": "Build me a lower-body session that's safe for my knee",
+            "ask": "upper body push and pull session",
             "timeWindowMin": 50,
         },
     )
@@ -173,10 +176,12 @@ def test_recommend_thin_context_degrades_without_fabricating(client):
 
 
 # ── 7 — anti-IDOR: practitioner/role are server-bound, not accepted from body ──
-def test_recommend_ignores_client_supplied_practitioner_and_role(client):
-    # The route signature is RecommendationRequest {memberId, ask, timeWindowMin}
-    # only; extra fields are ignored by Pydantic and never reach the pipeline as
-    # session principals.
+def test_recommend_rejects_client_supplied_practitioner_and_role(client):
+    # RecommendationRequest is extra="forbid": an attempt to smuggle session
+    # principals (practitionerId/roleId) in the body is REJECTED at the edge (422,
+    # the strongest anti-IDOR posture) — never silently ignored, never reaching the
+    # pipeline. The attacker ids appear only in the field-error locator, never as
+    # accepted values.
     res = client.post(
         "/recommend",
         json={
@@ -186,12 +191,12 @@ def test_recommend_ignores_client_supplied_practitioner_and_role(client):
             "roleId": "role_ADMIN",
         },
     )
-    assert res.status_code == 200, res.text
-    body = res.json()
-    # Still safe + structured regardless of the injected fields.
-    assert set(body["safety"]["removedExerciseIds"]) == global_contraindicated(
-        get_store().read(), SEED_MEMBER
-    )
+    assert res.status_code == 422, res.text
+    forbidden = {
+        tuple(e["loc"]) for e in res.json()["detail"] if e["type"] == "extra_forbidden"
+    }
+    assert ("body", "practitionerId") in forbidden
+    assert ("body", "roleId") in forbidden
 
 
 # ── 8 — anti-IDOR: /recommend authorizes the body memberId against the caller ──
@@ -254,7 +259,10 @@ def test_recommend_blocks_cross_member_idor(client):
 def test_recommend_returns_three_tracks_one_recommended(client):
     res = client.post(
         "/recommend",
-        json={"memberId": SEED_MEMBER, "ask": "lower-body session that's safe for my knee"},
+        # Graph-grounded ask (upper-body patterns survive Jordan's knee closure) so
+        # a real banded plan synthesizes; a knee-SAFE lower-body ask is vector-only
+        # for Jordan and correctly degrades (covered in the grounding tests).
+        json={"memberId": SEED_MEMBER, "ask": "upper body push and pull session"},
     )
     assert res.status_code == 200, res.text
     body = res.json()

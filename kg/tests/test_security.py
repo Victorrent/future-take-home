@@ -8,7 +8,9 @@ from fastapi.testclient import TestClient
 
 from api.main import app
 from kg import audit as audit_mod
+from kg.auth import serves
 from kg.graph_store_neo4j import Neo4jGraph
+from kg.ingest import load_graph
 
 
 def test_security_headers_present():
@@ -43,6 +45,21 @@ def test_audit_records_allow_and_deny():
     # No PHI beyond opaque ids — the record has only ids/action/outcome/ts.
     expected = {"ts", "practitioner_id", "role_id", "action", "member_id", "outcome"}
     assert all(set(vars(e)) == expected for e in sink.events)
+
+
+def test_serves_fails_closed_for_unbound_principal():
+    """`serves` denies an unbound (None/empty) principal — no implicit-trust path.
+    A bound coach is admitted only for a member on their FOR_MEMBER caseload."""
+    read = load_graph().read()
+    coach = "prac_coach_01j8f3kh2np8r0vwxy3z4q"
+    served = read.neighbors(coach, "FOR_MEMBER")
+    assert served, "seed coach must have a caseload"
+    member = served[0]
+
+    assert serves(read, None, member) is False, "None principal must be denied (fail closed)"
+    assert serves(read, "", member) is False, "empty principal must be denied"
+    assert serves(read, coach, member) is True, "bound coach serves their caseload member"
+    assert serves(read, coach, "mbr_not_on_caseload") is False, "off-caseload denied"
 
 
 def test_auth_fail_closed_when_dev_disabled_and_no_oidc(monkeypatch):

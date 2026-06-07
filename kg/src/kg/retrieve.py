@@ -143,6 +143,13 @@ class GraphRagRetriever:
         merged = self._merge(graph_hits, vector_hits)
         candidates = sorted(merged, key=lambda s: s.score, reverse=True)[:MAX_CANDIDATES]
 
+        # POST-filter grounding signals (for the Hybrid grounding policy): how many
+        # candidates the graph actually surfaced (via graph/both — survived safety),
+        # and the strongest vector cosine. graphHops alone is misleading — it counts
+        # ATTEMPTED hops, including ones whose exercises were all contraindicated.
+        graph_candidate_count = sum(1 for c in candidates if c.via in ("graph", "both"))
+        top_vector_score = max(vector_hits.values(), default=0.0)
+
         return RetrievedContextSlice(
             memberId=member_id,
             practitionerId=practitioner_id,
@@ -152,7 +159,12 @@ class GraphRagRetriever:
             contraindicatedExerciseIds=sorted(excluded),
             candidateExercises=candidates,
             provenance=graph_paths,
-            retrieval=RetrievalStats(graphHops=graph_hops, vectorMatches=vector_matches),
+            retrieval=RetrievalStats(
+                graphHops=graph_hops,
+                vectorMatches=vector_matches,
+                graphCandidateCount=graph_candidate_count,
+                topVectorScore=top_vector_score,
+            ),
         )
 
     # ── graph mode ──────────────────────────────────────────────────────────────

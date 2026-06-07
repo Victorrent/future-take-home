@@ -11,8 +11,9 @@
 <style>
 /* ── FUTURE design tokens (future-design-system.md — authoritative) ────────── */
 :root {
-  /* White canvas — clean, premium, calm. Near-black --ink is reserved for full-bleed
-     emphasis bands (topbar, disclaimer, muscle-map stage), never the page itself. */
+  /* Dark canvas — calm, premium, disciplined (matches the product app screens; never
+     dark-neon). --text is white; near-black --ink is reserved for the deepest insets
+     (muscle-map stage), never page text. */
   --bg: #060A07;               /* near-black page canvas */
   --surface: #0E1410;          /* card surface, lifted from canvas */
   --surface-2: #161D18;        /* nested panels / input backgrounds */
@@ -260,6 +261,28 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
   top: 60px;
 }
 .center-col { padding: 24px; overflow-y: auto; min-width: 0; }
+.center-top { display: grid; grid-template-columns: minmax(240px, 0.85fr) 1.15fr; gap: 16px; margin-bottom: 16px; align-items: stretch; }
+.center-top .card { margin-top: 0; }
+.charts-panel { min-width: 0; }
+
+/* ── Collapsible rails ─────────────────────────────────────────────────────── */
+.rail-head { display: flex; margin-bottom: 10px; }
+.left-rail .rail-head { justify-content: flex-end; }
+.right-rail .rail-head { justify-content: flex-start; }
+.rail-toggle { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text-muted); cursor: pointer; flex: none; transition: color 150ms, border-color 150ms; }
+.rail-toggle:hover { color: var(--text); border-color: var(--text-muted); }
+.rail-toggle svg { width: 16px; height: 16px; transition: transform 160ms ease; }
+.right-rail .rail-toggle svg { transform: rotate(180deg); }
+.left-rail.collapsed .rail-toggle svg { transform: rotate(180deg); }
+.right-rail.collapsed .rail-toggle svg { transform: rotate(0deg); }
+.left-rail.collapsed, .right-rail.collapsed { padding-left: 6px; padding-right: 6px; overflow: hidden; }
+.left-rail.collapsed > :not(.rail-head), .right-rail.collapsed > :not(.rail-head) { display: none; }
+.left-rail.collapsed .rail-head, .right-rail.collapsed .rail-head { justify-content: center; }
+@media (min-width: 1101px) {
+  .layout:has(.left-rail.collapsed) { grid-template-columns: 40px minmax(0, 1fr) 388px; }
+  .layout:has(.right-rail.collapsed) { grid-template-columns: 280px minmax(0, 1fr) 40px; }
+  .layout:has(.left-rail.collapsed):has(.right-rail.collapsed) { grid-template-columns: 40px minmax(0, 1fr) 40px; }
+}
 .right-rail {
   padding: 20px 16px;
   border-left: 1px solid var(--border);
@@ -336,6 +359,14 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
 .stat-label { color: var(--text-muted); }
 .stat-value { font-weight: 700; text-align: right; }
 .stat-value.declining { color: var(--warn-text); }
+/* Goals & targets card (left rail) */
+#goals-card .goal-row { padding: 9px 0; border-top: 1px solid var(--border); }
+#goals-card .goal-row:first-of-type { border-top: 0; }
+.goal-head { display: flex; align-items: baseline; gap: 8px; }
+.goal-pri { font-size: 10px; font-weight: 700; font-family: var(--font-mono); padding: 1px 6px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-muted); flex: none; }
+.goal-pri.p1 { background: var(--accent-soft); color: var(--ink-on-light); }
+.goal-text { font-size: 13px; line-height: 1.4; }
+.goal-target { font-size: 11px; color: var(--text-muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
 .today-line {
   margin-top: 12px;
   padding: 10px 12px;
@@ -366,6 +397,22 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
 .brief-dot.celebrate { background: var(--accent); }
 .brief-dot.risk { background: var(--pop); }
 .brief-dot.medication { background: var(--text-muted); }
+/* Coach-approval hint under a celebrate task (human-in-the-loop framing) */
+.brief-hint { display: block; color: var(--text-muted); font-size: 11px; margin-top: 3px; }
+/* Two-column center: left = Today + Muscle load; right = Member trends + Recovery.
+   Columns stretch to equal height; Muscle load grows to fill the left side. */
+.center-left, .center-right { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.center-left > .today-line { margin: 0; }
+.center-left .card, .center-right .card { margin-top: 0; }
+#muscle-card { flex: 1; }
+/* ── Recovery & biometrics (graph-walked: HAS_BIOMARKER / HAS_LAB_RESULT) ────── */
+.biom-recovery { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: baseline; }
+.biom-stat { min-width: 0; }
+.biom-big { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; font-family: var(--font-display); }
+.biom-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-top: 2px; }
+.biom-stat .biom-big { font-size: 26px; }
+.biom-read { margin-top: 14px; padding: 12px 14px; background: var(--surface-2); border-left: 3px solid var(--accent); border-radius: var(--r-sm); font-size: 13px; line-height: 1.5; color: var(--text); }
+.biom-read-tag { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-ink); font-weight: 700; margin-bottom: 4px; }
 /* Connection/auth error banner — silent fetch failures must surface, not hide. */
 .conn-error {
   margin: 0 24px 12px;
@@ -561,6 +608,20 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
 }
 .gen-btn:hover { background: var(--accent-hover); transform: translateY(-1px); }
 .gen-btn:disabled { opacity: 0.5; cursor: wait; transform: none; }
+/* Coach finalize → POST /assign: selectable exercises + the assigned-plan result */
+.ex-pick { width: 17px; height: 17px; accent-color: var(--accent); align-self: start; margin-top: 2px; cursor: pointer; }
+.assign-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.assign-title { flex: 1; min-width: 180px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm); color: var(--text); padding: 11px 12px; font-size: 14px; }
+.assign-title:focus { outline: none; border-color: var(--accent); }
+.assign-hint { width: 100%; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.assigned-plan { margin-top: 16px; border: 1px solid var(--accent); border-radius: var(--r-card); padding: 16px; background: var(--accent-soft); }
+.assigned-plan .ap-title { font-weight: 800; font-size: 15px; letter-spacing: -0.01em; }
+.assigned-plan .ap-meta { font-size: 12px; color: var(--text-muted); font-family: var(--font-mono); margin-top: 2px; }
+.assigned-plan .ap-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.assigned-plan .ap-item { font-size: 13px; display: flex; justify-content: space-between; gap: 10px; }
+.assigned-plan .ap-item .ap-scheme { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ap-dropped { margin-top: 12px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--danger-soft); color: var(--danger-text); font-size: 12px; line-height: 1.5; }
+.ap-dropped b { color: var(--danger-text); }
 
 /* ── Generated workout ─────────────────────────────────────────────────────── */
 #workout-output { margin-top: 22px; display: none; }
@@ -626,8 +687,9 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
 /* Exercise rows */
 .ex-row {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 14px;
+  grid-template-columns: auto 1fr;   /* checkbox · content */
+  column-gap: 12px;
+  row-gap: 6px;
   padding: 12px 16px;
   border-top: 1px solid var(--border);
   align-items: start;
@@ -646,11 +708,12 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
   color: var(--text-muted);
 }
 .ex-scheme {
+  grid-column: 1 / -1;   /* own row, left-aligned under the exercise */
   font-size: 13px;
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
-  text-align: right;
+  text-align: left;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
@@ -682,6 +745,12 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
   color: var(--text-muted);
 }
 .prov-chip svg { width: 13px; height: 13px; }
+
+.ex-swap { margin-top: 6px; font-size: 12px; opacity: .8; background: none; border: 0; cursor: pointer; color: var(--accent); display: inline-flex; align-items: center; gap: 4px; }
+.ex-swap:hover { opacity: 1; }
+.swap-picker { grid-column: 1 / -1; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
+.swap-picker-title { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+.swap-alt { gap: 6px; }
 
 /* ── Provenance drawer (expanded) ──────────────────────────────────────────── */
 .prov-drawer { display: none; margin-top: 8px; animation: fadeUp 150ms ease both; }
@@ -756,6 +825,9 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
 .prov-meta svg { width: 12px; height: 12px; opacity: 0.6; }
 
 .empty-state { font-size: 13px; color: var(--text-muted); font-style: italic; padding: 8px 0; }
+.degrade-note { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); }
+.degrade-title { font-family: var(--font-display); font-weight: 700; font-size: 14px; color: var(--text); margin-bottom: 6px; }
+.degrade-note > div:last-child { font-size: 13px; line-height: 1.5; color: var(--text-muted); }
 .section-title-lg {
   font-size: 13px; font-weight: 700; letter-spacing: -0.01em;
   margin: 18px 0 8px;
@@ -968,9 +1040,15 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
 }
 .track-reason b { font-weight: 700; }
 
-/* ── Exercise mini-graph (v1.2) — small LOCAL relationship view in the right rail.
-   Inline SVG, static radial layout, NO graph library. ──────────────────────── */
-#exercise-graph-card { display: none; }
+/* ── Exercise mini-graph (v1.3) — small LOCAL relationship view, nested at the top
+   of the Graph reasoning card. Inline SVG, static radial layout, NO graph library. */
+.exg-section-title {
+  font: 700 10px/1.2 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--accent-ink);
+}
+.exg-section-divider {
+  border-top: 1px solid var(--border); margin: 14px 0 12px;
+}
 .exg-name {
   font-size: 13px; font-weight: 700; letter-spacing: -0.01em;
   margin: 2px 0 2px;
@@ -1002,8 +1080,82 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
 .exg-legend .sw { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
 .exg-legend .sw.sel { background: var(--accent); }
 .exg-legend .sw.contra { background: var(--danger-soft); border: 1px solid var(--danger-text); }
+.exg-legend .sw.neighbor { background: rgba(255,255,255,0.08); border: 1px solid var(--border-dark); }
 .ex-row { cursor: pointer; }
 .ex-row.ex-active { background: var(--surface-2); }
+
+/* ── Expand button in card header ──────────────────────────────────────────── */
+.exg-card-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 2px;
+}
+.exg-expand-btn {
+  background: none; border: 1px solid var(--accent); border-radius: var(--r-sm);
+  color: var(--accent); font: 700 10px/1 var(--font-mono);
+  padding: 3px 8px; letter-spacing: 0.05em;
+  cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  transition: background 0.15s, color 0.15s;
+}
+.exg-expand-btn:hover, .exg-expand-btn:focus-visible {
+  background: var(--accent); color: var(--ink); outline: none;
+}
+
+/* ── Exercise graph dialog ──────────────────────────────────────────────────── */
+#exg-dialog {
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border-dark); border-radius: var(--r-card);
+  padding: 0; max-width: min(780px, 96vw); width: 100%;
+  max-height: 92vh; overflow: auto;
+  box-shadow: 0 32px 80px rgba(0,0,0,0.75);
+}
+#exg-dialog::backdrop {
+  background: rgba(0,0,0,0.72);
+}
+.exg-dialog-inner { padding: 22px 24px 20px; display: flex; flex-direction: column; gap: 14px; }
+.exg-dialog-header {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+}
+.exg-dialog-title {
+  font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--text);
+}
+.exg-dialog-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+.exg-dialog-close {
+  background: none; border: 1px solid var(--border); border-radius: var(--r-sm);
+  color: var(--text-muted); font-size: 18px; line-height: 1;
+  padding: 2px 9px; cursor: pointer; flex-shrink: 0;
+  transition: border-color 0.15s, color 0.15s;
+}
+.exg-dialog-close:hover, .exg-dialog-close:focus-visible {
+  border-color: var(--text); color: var(--text); outline: none;
+}
+#exg-dialog-stage .exg-stage {
+  width: 100%; display: block; background: var(--ink); border-radius: var(--r-sm);
+}
+.exg-dialog-legend {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  font: 10px/1 var(--font-mono); color: var(--text-muted);
+}
+.exg-dialog-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.exg-dialog-legend .sw { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+.exg-dialog-legend .sw.sel { background: var(--accent); }
+.exg-dialog-legend .sw.contra { background: var(--danger-soft); border: 1px solid var(--danger-text); }
+.exg-dialog-legend .sw.neighbor { background: rgba(255,255,255,0.08); border: 1px solid var(--border-dark); }
+.exg-dev-details {
+  border-top: 1px solid var(--border); padding-top: 10px;
+  font-size: 11px; color: var(--text-muted);
+}
+.exg-dev-details summary {
+  cursor: pointer; font: 700 10px/1.4 var(--font-mono);
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted);
+  outline: none;
+}
+.exg-dev-details summary:hover { color: var(--text); }
+.exg-dev-content {
+  margin-top: 10px; display: flex; flex-direction: column; gap: 4px;
+}
+.exg-dev-node { font: 11px/1.5 var(--font-mono); }
+.exg-dev-edge { font: 11px/1.5 var(--font-mono); color: var(--text-muted); }
+.exg-dev-edge b { color: var(--text); }
 
 /* ── Error / utility ───────────────────────────────────────────────────────── */
 .error-msg {
@@ -1028,6 +1180,7 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
   .topbar-status { display: none; }
   .bottom-strip { grid-column: 1; }
   .charts-row { grid-template-columns: 1fr; }
+  .center-top { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
   .topbar { padding: 0 12px; gap: 10px; }
@@ -1047,9 +1200,9 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
 }
 /* ── Muscle-load card · anatomical map on a dark inset (brand lime ramp + amber flag) ── */
 #muscle-card .mm-stage { background: var(--ink); border-radius: var(--r-sm); padding: 12px 10px 10px; margin-top: 4px; }
-.mm-figs { display: flex; flex-direction: column; gap: 12px; align-items: center; }
-.mm-fig { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-.mm-fig svg { width: 100%; max-width: 168px; height: auto; display: block; }  /* stacked = ~2x larger */
+.mm-figs { display: flex; flex-direction: row; gap: 10px; align-items: flex-end; justify-content: center; }
+.mm-fig { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.mm-fig svg { width: 100%; max-width: 150px; height: auto; display: block; }  /* side-by-side in center */
 .mm-cap { font: 600 9px/1 ui-monospace, Menlo, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--text-on-dark-muted); }
 .mm-body { fill: #3a423f; }
 .mm-body path { stroke: #2a302b; stroke-width: 1; vector-effect: non-scaling-stroke; }
@@ -1097,6 +1250,7 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
 
   <!-- ── ZONE 1 · Left rail — member context ─────────────────────────────── -->
   <aside class="left-rail">
+    <div class="rail-head"><button class="rail-toggle" type="button" aria-label="Collapse member panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 6l-6 6 6 6"/></svg></button></div>
     <div class="card" id="member-snapshot">
       <div class="member-name" id="snapshot-name">Jordan Rivera</div>
       <div class="member-meta" id="snapshot-meta">41 · Member since Sep 2024</div>
@@ -1106,36 +1260,14 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
         <span class="tag injury">Left knee — recovering</span>
       </div>
       <div class="member-stat-row">
-        <span class="stat-label">Adherence (this week)</span>
-        <span class="stat-value declining" id="adherence-value">50%</span>
-      </div>
-      <div class="member-stat-row">
-        <span class="stat-label">Equipment</span>
-        <span class="stat-value" id="snapshot-equipment">DB · KB · Bench · Band</span>
-      </div>
-      <div class="member-stat-row">
         <span class="stat-label">Session preference</span>
         <span class="stat-value" id="snapshot-pref">50 min · 4×/week</span>
       </div>
-      <div class="member-stat-row">
-        <span class="stat-label">Avg sleep (7 nights)</span>
-        <span class="stat-value" id="sleep-value">6.3 hrs</span>
-      </div>
-      <div class="today-line" id="snapshot-today">
-        <b>Today:</b> workout due. Lead with a pain-free knee win, then check the adherence dip.
-      </div>
     </div>
 
-    <div class="card" id="muscle-card">
-      <div class="card-title">Muscle load · this week</div>
-      <div class="mm-stage">
-        <div class="mm-figs">
-          <figure class="mm-fig"><div id="mm-front"></div><figcaption class="mm-cap">Front</figcaption></figure>
-          <figure class="mm-fig"><div id="mm-back"></div><figcaption class="mm-cap">Back</figcaption></figure>
-        </div>
-        <div class="mm-legend"><span>Less</span><i class="mm-sw lo"></i><i class="mm-sw md"></i><i class="mm-sw hi"></i><span>more worked</span></div>
-        <div class="mm-flag" id="mm-injury">&#9679; Left knee · recovering</div>
-      </div>
+    <div class="card" id="goals-card" style="display:none;">
+      <div class="card-title">Goals &amp; targets</div>
+      <div id="goals-list"></div>
     </div>
 
     <div class="card" id="morning-brief-card">
@@ -1153,16 +1285,6 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
     </div>
 
     <div class="card">
-      <div class="card-title">Quick prompts</div>
-      <div class="quick-prompts">
-        <button class="qp-btn" type="button" data-prompt-id="morning_brief">Show me the brief</button>
-        <button class="qp-btn" type="button" data-prompt-id="adherence_trend">What changed since last week?</button>
-        <button class="qp-btn" type="button" data-prompt-id="sleep_recovery">Sleep this week</button>
-        <button class="qp-btn" type="button" data-prompt-id="injury">What's contraindicated?</button>
-      </div>
-    </div>
-
-    <div class="card">
       <div class="card-title">Assigned coach</div>
       <div class="coach-card">
         <div class="coach-avatar">SC</div>
@@ -1176,6 +1298,58 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
 
   <!-- ── ZONE 2 · Center — workout generator + plan ──────────────────────── -->
   <main class="center-col">
+    <div class="center-top">
+      <div class="center-left">
+        <div class="today-line" id="snapshot-today">
+          <b>Today:</b> review the member's plan.
+        </div>
+        <div class="card" id="muscle-card">
+        <div class="card-title">Muscle load · this week</div>
+        <div class="mm-stage">
+          <div class="mm-figs">
+            <figure class="mm-fig"><div id="mm-front"></div><figcaption class="mm-cap">Front</figcaption></figure>
+            <figure class="mm-fig"><div id="mm-back"></div><figcaption class="mm-cap">Back</figcaption></figure>
+          </div>
+          <div class="mm-legend"><span>Less</span><i class="mm-sw lo"></i><i class="mm-sw md"></i><i class="mm-sw hi"></i><span>more worked</span></div>
+          <div class="mm-flag" id="mm-injury">&#9679; Left knee · recovering</div>
+        </div>
+      </div>
+      </div>
+      <div class="center-right">
+      <div class="card charts-panel" id="charts-strip">
+        <div class="charts-head">
+          <div class="eyebrow">Member trends</div>
+          <div class="sub">Walked from the member graph — last 4 weeks · 7 nights</div>
+        </div>
+        <div class="charts-row" id="charts-row">
+          <div class="chart-card">
+            <div class="chart-title">Adherence</div>
+            <div class="chart-latest" id="adherence-latest">—</div>
+            <div class="chart-area"><canvas id="chart-adherence" role="img" aria-label="Weekly adherence percentage trend"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Sleep · last 7 nights</div>
+            <div class="chart-latest" id="sleep-latest">—</div>
+            <div class="chart-area"><canvas id="chart-sleep" role="img" aria-label="Sleep hours per night, last seven nights"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Sessions completed</div>
+            <div class="chart-latest" id="engagement-latest">—</div>
+            <div class="chart-area"><canvas id="chart-engagement" role="img" aria-label="Completed sessions per week"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div class="card biometrics-card" id="biometrics-card" style="display:none;">
+        <div class="charts-head">
+          <div class="eyebrow">Biometrics</div>
+          <div class="sub">Walked from the member graph — coaching context, not clinical.</div>
+        </div>
+        <div class="biom-recovery" id="biom-recovery"></div>
+        <div class="biom-read" id="biom-read" style="display:none;"></div>
+      </div>
+      </div>
+    </div>
+
     <div class="gen-card" id="gen-card">
       <div class="eyebrow">Workout generator</div>
       <h1 id="gen-heading">Build Jordan a session</h1>
@@ -1209,6 +1383,7 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
 
   <!-- ── ZONE 3 · Right rail — Coach AI copilot ──────────────────────────── -->
   <aside class="right-rail">
+    <div class="rail-head"><button class="rail-toggle" type="button" aria-label="Collapse copilot panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 6l-6 6 6 6"/></svg></button></div>
     <div class="card">
       <div class="card-title">Coach copilot</div>
       <div class="copilot-sublabel"><span id="copilot-sublabel-name">Grounded in Jordan's member graph</span> — coaching context only, not diagnosis.</div>
@@ -1224,6 +1399,16 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
       <div id="copilot-output"></div>
     </div>
 
+    <div class="card">
+      <div class="card-title">Quick prompts</div>
+      <div class="quick-prompts">
+        <button class="qp-btn" type="button" data-prompt-id="morning_brief">Show me the brief</button>
+        <button class="qp-btn" type="button" data-prompt-id="adherence_trend">What changed since last week?</button>
+        <button class="qp-btn" type="button" data-prompt-id="sleep_recovery">Sleep this week</button>
+        <button class="qp-btn" type="button" data-prompt-id="injury">What's contraindicated?</button>
+      </div>
+    </div>
+
     <div class="card" id="suggested-followups-card" style="display:none;">
       <div class="card-title">Suggested follow-ups</div>
       <div class="follow-ups" id="suggested-followups"></div>
@@ -1231,6 +1416,27 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
 
     <div class="card" id="evidence-container" style="display:none;">
       <div class="card-title">Graph reasoning</div>
+
+      <!-- Exercise mini-graph — local node/edge view for the clicked plan row,
+           pinned to the top of this card so it's visible without scrolling (v1.3). -->
+      <div id="exercise-graph-section" style="display:none;">
+        <div class="exg-card-header">
+          <div class="exg-section-title">Selected exercise · local graph</div>
+          <button id="exg-expand-btn" class="exg-expand-btn" type="button"
+            aria-label="Expand graph reasoning" title="Expand graph reasoning">
+            ⤢ Expand
+          </button>
+        </div>
+        <div class="exg-name" id="exg-name"></div>
+        <div class="exg-sub" id="exg-sub">Local relationships — click a plan row to walk a different exercise.</div>
+        <div id="exg-stage-wrap"></div>
+        <div class="exg-legend">
+          <span><i class="sw sel"></i> selected</span>
+          <span><i class="sw contra"></i> contraindicated</span>
+        </div>
+        <div class="exg-section-divider"></div>
+      </div>
+
       <button class="reasoning-toggle" id="reasoning-toggle" type="button">
         Evidence cards
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
@@ -1240,46 +1446,32 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-hei
         <div class="reasoning-note" id="reasoning-note"></div>
       </div>
     </div>
-
-    <!-- Exercise mini-graph — local node/edge view for the clicked plan row (v1.2) -->
-    <div class="card" id="exercise-graph-card">
-      <div class="card-title">Graph reasoning · exercise</div>
-      <div class="exg-name" id="exg-name"></div>
-      <div class="exg-sub" id="exg-sub">Local relationships — click a plan row to walk a different exercise.</div>
-      <div id="exg-stage-wrap"></div>
-      <div class="exg-legend">
-        <span><i class="sw sel"></i> selected</span>
-        <span><i class="sw contra"></i> contraindicated</span>
-      </div>
-    </div>
   </aside>
 
-  <!-- ── Bottom analytics strip — small multiples ────────────────────────── -->
-  <div class="bottom-strip" id="charts-strip">
-    <div class="charts-head">
-      <div class="eyebrow">Member trends</div>
-      <div class="sub">Walked from the member graph — last 4 weeks · 7 nights</div>
-    </div>
-    <div class="charts-row" id="charts-row">
-      <div class="chart-card">
-        <div class="chart-title">Adherence</div>
-        <div class="chart-latest" id="adherence-latest">—</div>
-        <div class="chart-area"><canvas id="chart-adherence" role="img" aria-label="Weekly adherence percentage trend"></canvas></div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-title">Sleep · last 7 nights</div>
-        <div class="chart-latest" id="sleep-latest">—</div>
-        <div class="chart-area"><canvas id="chart-sleep" role="img" aria-label="Sleep hours per night, last seven nights"></canvas></div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-title">Sessions completed</div>
-        <div class="chart-latest" id="engagement-latest">—</div>
-        <div class="chart-area"><canvas id="chart-engagement" role="img" aria-label="Completed sessions per week"></canvas></div>
-      </div>
-    </div>
-  </div>
-
 </div>
+
+<!-- Exercise graph expand dialog — full-detail view, all nodes/edges, developer details -->
+<dialog id="exg-dialog" aria-label="Graph reasoning — full view">
+  <div class="exg-dialog-inner">
+    <div class="exg-dialog-header">
+      <div>
+        <div class="exg-dialog-title" id="exg-dialog-title">Graph reasoning · exercise</div>
+        <div class="exg-dialog-sub" id="exg-dialog-sub"></div>
+      </div>
+      <button class="exg-dialog-close" id="exg-dialog-close" type="button" aria-label="Close">×</button>
+    </div>
+    <div id="exg-dialog-stage"></div>
+    <div class="exg-dialog-legend">
+      <span><i class="sw sel"></i> selected exercise</span>
+      <span><i class="sw contra"></i> contraindicated for member</span>
+      <span><i class="sw neighbor"></i> linked node</span>
+    </div>
+    <details class="exg-dev-details">
+      <summary>Developer details</summary>
+      <div id="exg-dev-content" class="exg-dev-content"></div>
+    </details>
+  </div>
+</dialog>
 
 <script src="assets/muscle-map.js"></script>
 <script>
@@ -1303,6 +1495,16 @@ function el(tag, attrs, children) {
   return node;
 }
 const $ = (id) => document.getElementById(id);
+
+/* Brief text formatting: escape, then bold a quoted title ('X' -> <strong>X</strong>),
+   leaving possessives ("Miles's") alone. Shared by both brief renderers. */
+function escapeHtml(s) {
+  return (s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+function fmtBrief(s) {
+  return escapeHtml(s).replace(/(^|[\s:(])'([^']+?)'(?=[\s.,;:)!?]|$)/g, "$1<strong>$2</strong>");
+}
+const CELEBRATE_HINT = "Draft reply ready · you approve before it sends";
 
 const ICONS = {
   shield: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
@@ -1637,11 +1839,17 @@ function escapeHtml(s) {
    pills; contraindicated nodes faded/struck; edges thin lines with the relation
    label. NO graph library, NO draggable canvas. Fetch fails → render nothing. */
 const EXG = { W: 340, H: 248, R: 86, PW: 92, PH: 30 };  // canvas, ring radius, pill size
+let EXG_LAST_GRAPH = null;  // last fetched payload — reused by dialog expand
 
 function clearExerciseGraph() {
-  const card = $("exercise-graph-card");
-  if (card) card.style.display = "none";
+  // Hide just the nested mini-graph; the Graph reasoning card keeps its own
+  // provenance content (whose visibility is owned by updateEvidenceCards).
+  const section = $("exercise-graph-section");
+  if (section) section.style.display = "none";
   document.querySelectorAll(".ex-row.ex-active").forEach(r => r.classList.remove("ex-active"));
+  EXG_LAST_GRAPH = null;
+  const dlg = $("exg-dialog");
+  if (dlg && dlg.open) dlg.close();
 }
 
 async function loadExerciseGraph(exerciseId, name, row) {
@@ -1657,6 +1865,115 @@ async function loadExerciseGraph(exerciseId, name, row) {
     // Fetch failed → show NOTHING (no fake graph), per the design constraint.
     clearExerciseGraph();
   }
+}
+
+/* Open the swap picker under a plan row, from the row's CACHED alternatives
+   (hydrateSwap fetched them once). Filter out ids already in OTHER plan rows (live
+   dataset read — a prior swap may have mutated it) and render a picker the coach
+   picks from. The Swap button is only shown when something is available, so the
+   empty branch is a rare race guard, never the normal path. The whole picker is ONE
+   .swap-picker subtree (the row-click guard covers all its descendants); it contains
+   NO .ex-row / .ex-pick (finalizeAssign's two querySelectorAll calls must not
+   double-count). */
+function openSwapPicker(row) {
+  const existing = row.querySelector(".swap-picker");
+  if (existing) { existing.remove(); return; }  // toggle off
+  const present = new Set(Array.from(document.querySelectorAll("#workout-output .ex-row"))
+    .filter(r => r !== row).map(r => r.dataset.exerciseId));
+  const alts = (row._alts || []).filter(a => !present.has(a.exerciseId));
+  const picker = el("div", { class: "swap-picker" });
+  picker.appendChild(el("div", { class: "swap-picker-title",
+    text: "Swap — same movement pattern, equipment-eligible, injury-safe" }));
+  if (!alts.length) {
+    picker.appendChild(el("div", { class: "empty-state", text: "No alternative available to swap to." }));
+    row.appendChild(picker);
+    return;
+  }
+  alts.forEach(alt => {
+    const item = el("div", { class: "swap-alt filtered-item" });
+    const head = el("div", { class: "filtered-head" });
+    head.appendChild(el("span", { class: "filtered-name", text: alt.name }));
+    head.appendChild(el("span", { class: "reason-badge", text: alt.sharedPattern }));
+    item.appendChild(head);
+    const tags = el("div", { class: "ex-tags" });
+    (alt.muscleGroups || []).slice(0, 3).forEach(g =>
+      tags.appendChild(el("span", { class: "ex-tag", text: g })));
+    if (tags.childNodes.length) item.appendChild(tags);
+    const cite = graphCitation([alt.path], "Graph reasoning");
+    if (cite) item.appendChild(cite);
+    const pickBtn = el("button", { class: "gen-btn", type: "button", text: "Use this" });
+    pickBtn.addEventListener("click", (e) => { e.stopPropagation(); applySwap(row, alt); });
+    item.appendChild(pickBtn);
+    picker.appendChild(item);
+  });
+  row.appendChild(picker);
+}
+
+/* Fetch the row's graph-grounded alternatives ONCE and cache them on the row, then
+   refresh which Swap buttons show. Alternatives for (exercise, member) are static; the
+   'already in this plan' refinement is recomputed live in refreshSwapVisibility. Fetch
+   failure → no alternatives (the Swap button stays hidden; never a fake list). */
+async function hydrateSwap(row) {
+  try {
+    const res = await fetch("/exercise/" + encodeURIComponent(row.dataset.exerciseId)
+      + "/alternatives?memberId=" + encodeURIComponent(STATE.memberId));
+    row._alts = res.ok ? ((await res.json()).alternatives || []) : [];
+  } catch (err) { row._alts = []; }
+  refreshSwapVisibility();
+}
+
+/* Show a row's Swap button ONLY when it has at least one alternative not already in the
+   plan — so the coach never opens an empty picker and the row stays cleanly delineated.
+   Recomputed after hydration and after every swap (plan membership changes for all). */
+function refreshSwapVisibility() {
+  const rows = Array.from(document.querySelectorAll("#workout-output .ex-row"));
+  const inPlan = new Set(rows.map(r => r.dataset.exerciseId));
+  rows.forEach(r => {
+    const btn = r.querySelector(".ex-swap");
+    if (!btn) return;
+    btn.style.display = (r._alts || []).some(a => !inPlan.has(a.exerciseId)) ? "" : "none";
+  });
+}
+
+/* Commit a swap into the row: re-check the alt is not in another row (the picker
+   list can be stale if a different row was swapped meanwhile), then rewrite the
+   row's identity + provenance to the alt. The dataset is the source of truth
+   finalizeAssign reads, so this flows into POST /assign; the server re-asserts the
+   safety closure on persist. Phase/sets/reps/rest are kept (same prescription). */
+function applySwap(row, alt) {
+  const present = new Set(Array.from(document.querySelectorAll("#workout-output .ex-row"))
+    .filter(r => r !== row).map(r => r.dataset.exerciseId));
+  if (present.has(alt.exerciseId)) {
+    const p = row.querySelector(".swap-picker");
+    if (p) { p.innerHTML = ""; p.appendChild(el("div", { class: "empty-state",
+      text: "That exercise is already in the plan." })); }
+    return;
+  }
+  row.dataset.exerciseId = alt.exerciseId;
+  row.dataset.name = alt.name;
+  const nameEl = row.querySelector(".ex-name");
+  if (nameEl) nameEl.textContent = alt.name;
+  // Neutralize ORIGINAL provenance — it cited the replaced exercise (grounding lie).
+  [".ex-rationale", ".prov-chip", ".prov-drawer", ".ex-tags"].forEach(sel =>
+    row.querySelectorAll(sel).forEach(n => n.remove()));
+  const left = nameEl ? nameEl.parentElement : row;
+  const tags = el("div", { class: "ex-tags" });
+  tags.appendChild(el("span", { class: "ex-tag", text: "swapped" }));
+  (alt.muscleGroups || []).slice(0, 3).forEach(g =>
+    tags.appendChild(el("span", { class: "ex-tag", text: g })));
+  left.insertBefore(tags, row.querySelector(".ex-swap"));
+  const cite = graphCitation([alt.path], "Graph reasoning");
+  if (cite) left.insertBefore(cite, row.querySelector(".ex-swap"));
+  const picker = row.querySelector(".swap-picker");
+  if (picker) picker.remove();
+  // Reconcile the OTHER grounding surface: the mini-graph/dialog/EXG_LAST_GRAPH
+  // still cite the REPLACED exercise. Re-walk if this row is the active one;
+  // otherwise drop the now-meaningless pinned graph.
+  if (row.classList.contains("ex-active")) loadExerciseGraph(alt.exerciseId, alt.name, row);
+  else clearExerciseGraph();
+  // The row now IS a different exercise: re-cache its alternatives and re-evaluate
+  // which Swap buttons show (plan membership changed for every row).
+  hydrateSwap(row);
 }
 
 /* Relationship label per edge type (humanized, no raw ontology ids). */
@@ -1740,6 +2057,7 @@ function renderExerciseGraph(graph, fallbackName) {
     svg.appendChild(g);
   });
 
+  EXG_LAST_GRAPH = { graph, fallbackName };
   $("exg-name").textContent = graph.name || fallbackName || "Exercise";
   const contraCount = nodes.filter(n => n.contraindicated).length;
   $("exg-sub").textContent = neighbors.length + " linked node" + (neighbors.length === 1 ? "" : "s")
@@ -1747,8 +2065,139 @@ function renderExerciseGraph(graph, fallbackName) {
   const stage = $("exg-stage-wrap");
   stage.innerHTML = "";
   stage.appendChild(svg);
-  $("exercise-graph-card").style.display = "";
+  // The mini-graph lives inside the Graph reasoning card — ensure the card is
+  // visible even when there are no provenance claims to show below it.
+  $("evidence-container").style.display = "";
+  $("exercise-graph-section").style.display = "block";
 }
+
+/* Build a full radial SVG for the dialog — all nodes, larger canvas, more spacing. */
+function buildDialogSvg(graph, fallbackName) {
+  const nodes = (graph && graph.nodes) || [];
+  if (!nodes.length) return null;
+  const center = nodes[0];
+  const neighbors = nodes.slice(1);              // ALL neighbors, no cap
+  const byId = {}; nodes.forEach(n => { byId[n.id] = n; });
+  const edges = ((graph && graph.edges) || []).filter(e => byId[e.from] && byId[e.to]);
+
+  const W = 720, H = 520, R = 190, PW = 120, PH = 36;
+  const cx = W / 2, cy = H / 2;
+  const pos = { [center.id]: { x: cx, y: cy } };
+  neighbors.forEach((n, i) => {
+    const a = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(neighbors.length, 1);
+    pos[n.id] = { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) };
+  });
+
+  const svg = svgEl("svg", {
+    class: "exg-stage", viewBox: "0 0 " + W + " " + H,
+    role: "img", "aria-label": "Full relationship graph for " + (graph.name || fallbackName || "exercise"),
+  });
+
+  edges.forEach(e => {
+    const a = pos[e.from], b = pos[e.to];
+    if (!a || !b) return;
+    svg.appendChild(svgEl("line", { class: "exg-edge", x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
+    const lbl = svgEl("text", {
+      class: "exg-edge-label", x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 4,
+      "text-anchor": "middle",
+    });
+    lbl.textContent = exgRel(e.type);
+    svg.appendChild(lbl);
+  });
+
+  nodes.forEach(n => {
+    const p = pos[n.id];
+    if (!p) return;
+    const isCenter = n.id === center.id;
+    let cls = "exg-node";
+    if (isCenter) cls += " exg-node-sel";
+    if (n.contraindicated) cls += " exg-node-contra";
+    const g = svgEl("g", { class: cls });
+    g.appendChild(svgEl("rect", {
+      class: "exg-pill", x: p.x - PW / 2, y: p.y - PH / 2,
+      width: PW, height: PH, rx: PH / 2,
+    }));
+    const label = svgEl("text", {
+      class: "exg-pill-label", x: p.x, y: p.y - 2, "text-anchor": "middle",
+    });
+    label.textContent = fit(n.label, 20);
+    g.appendChild(label);
+    const typeRow = svgEl("text", {
+      class: "exg-pill-type", x: p.x, y: p.y + 11, "text-anchor": "middle",
+    });
+    typeRow.textContent = (n.contraindicated ? "✕ " : "") + String(n.type || "").toUpperCase();
+    g.appendChild(typeRow);
+    if (n.contraindicated) {
+      const note = svgEl("text", {
+        class: "exg-pill-type", x: p.x, y: p.y + 21, "text-anchor": "middle",
+        fill: "var(--danger-text)",
+      });
+      note.textContent = "contraindicated";
+      g.appendChild(note);
+    }
+    svg.appendChild(g);
+  });
+
+  return svg;
+}
+
+function openExerciseGraphDialog() {
+  if (!EXG_LAST_GRAPH) return;
+  const { graph, fallbackName } = EXG_LAST_GRAPH;
+  const nodes = (graph && graph.nodes) || [];
+  const center = nodes[0];
+  const neighbors = nodes.slice(1);
+  const edges = (graph && graph.edges) || [];
+  const contraCount = nodes.filter(n => n.contraindicated).length;
+
+  $("exg-dialog-title").textContent = (graph.name || fallbackName || "Exercise") + " · relationships";
+  $("exg-dialog-sub").textContent = neighbors.length + " linked node" + (neighbors.length === 1 ? "" : "s")
+    + (contraCount ? " · " + contraCount + " contraindicated for this member" : " · none contraindicated");
+
+  const stage = $("exg-dialog-stage");
+  stage.innerHTML = "";
+  const svg = buildDialogSvg(graph, fallbackName);
+  if (svg) stage.appendChild(svg);
+
+  // Developer details — raw edges + node ids
+  const dev = $("exg-dev-content");
+  dev.innerHTML = "";
+  const nHeader = el("div", { class: "exg-dev-node", html: "<b>Nodes</b>" });
+  dev.appendChild(nHeader);
+  nodes.forEach(n => {
+    dev.appendChild(el("div", {
+      class: "exg-dev-node",
+      text: n.id + " · " + (n.label || "") + " · " + (n.type || "") + (n.contraindicated ? " · CONTRAINDICATED" : ""),
+    }));
+  });
+  const eHeader = el("div", { class: "exg-dev-edge", html: "<b>Edges</b>" });
+  dev.appendChild(eHeader);
+  edges.forEach(e => {
+    dev.appendChild(el("div", {
+      class: "exg-dev-edge",
+      html: escapeHtml(e.from) + " → " + escapeHtml(e.to) + " · <b>" + escapeHtml(e.type || "") + "</b>",
+    }));
+  });
+
+  $("exg-dialog").showModal();
+}
+
+// Dialog event wiring — runs once after DOM is ready.
+(function wireExgDialog() {
+  function onDOMReady(fn) {
+    if (document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn);
+  }
+  onDOMReady(() => {
+    const dlg = $("exg-dialog");
+    if (!dlg) return;
+
+    $("exg-expand-btn").addEventListener("click", openExerciseGraphDialog);
+    $("exg-dialog-close").addEventListener("click", () => dlg.close());
+
+    // Close on backdrop click (click lands on <dialog> itself, not .exg-dialog-inner).
+    dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  });
+})();
 
 /* Entry point: store the response, default the track to the recommended one,
    render the selector, then the plan for that track. */
@@ -1782,7 +2231,9 @@ function renderPlan(resp) {
 
   // Header
   const header = el("div", { class: "workout-header" });
-  header.appendChild(el("div", { class: "workout-rec", text: resp.recommendation || "Session built." }));
+  header.appendChild(el("div", { class: "workout-rec",
+    text: (view.workout || []).length ? (resp.recommendation || "Session built.")
+                                      : "Review needed — no plan auto-generated for this ask" }));
   const badges = el("div", { class: "safety-badges" });
   badges.appendChild(el("span", { class: "sbadge " + (safety.passed ? "pass" : "warn"), text: safety.passed ? "Safety passed" : "Safety: review" }));
   if (safety.thinContext) badges.appendChild(el("span", { class: "sbadge warn", text: "Thin context" }));
@@ -1798,6 +2249,23 @@ function renderPlan(resp) {
     output.appendChild(notice);
   }
 
+  // Honest empty-state when nothing was synthesized (thin/degrade) — explain WHY
+  // and what to do, instead of a bare "synthesis unavailable". The closure did its
+  // job (it's not an error); the remaining safe exercises just don't match this ask.
+  if (!(view.workout || []).length) {
+    const inj = (STATE.active && STATE.active.injuries) || [];
+    const region = inj[0] && inj[0].region;
+    const note = el("div", { class: "degrade-note" });
+    note.appendChild(el("div", { class: "degrade-title", text: "No plan auto-generated for this ask" }));
+    note.appendChild(el("div", { html:
+      (region
+        ? "Most movements this request targets load this member's <b>" + escapeHtml(region) + "</b> — the deterministic safety closure rules them out"
+        : "The safe exercise set doesn't strongly match this request") +
+      ", so no plan is auto-prescribed (the system won't fabricate one). " +
+      "Try a different focus — e.g. <b>upper body</b> or <b>core</b> — or rephrase the ask." }));
+    output.appendChild(note);
+  }
+
   // Phases — from the SELECTED track's workout (mirrors top-level when no tracks).
   (view.workout || []).forEach(block => {
     const phase = block.phase || "main";
@@ -1810,6 +2278,12 @@ function renderPlan(resp) {
 
     (block.exercises || []).forEach(ex => {
       const row = el("div", { class: "ex-row" });
+      // Selectable for finalize: checked = include in the assigned plan. Clicking the
+      // box must not also trigger the row's walk-the-graph handler.
+      const pick = el("input", { type: "checkbox", class: "ex-pick", "aria-label": "Include in assigned plan" });
+      pick.checked = true;
+      pick.addEventListener("click", (e) => e.stopPropagation());
+      row.appendChild(pick);
       const left = el("div");
       left.appendChild(el("div", { class: "ex-name", text: ex.name || ex.exerciseId || "exercise" }));
 
@@ -1822,12 +2296,12 @@ function renderPlan(resp) {
       const tags = el("div", { class: "ex-tags" });
       const groups = (ex && ex.muscle_groups) || [];
       groups.slice(0, 3).forEach(g => tags.appendChild(el("span", { class: "ex-tag", text: g })));
-      const isSub = subs.some(c => (c.text || "").includes(ex.name || " "));
+      const isSub = !!ex.name && subs.some(c => (c.text || "").includes(ex.name));
       if (isSub) tags.appendChild(el("span", { class: "ex-tag", text: "equipment-substituted" }));
       if (tags.childNodes.length) left.appendChild(tags);
 
       // Collapsible reason chip
-      const subCount = subs.filter(c => (c.text || "").includes(ex.name || " ")).length;
+      const subCount = ex.name ? subs.filter(c => (c.text || "").includes(ex.name)).length : 0;
       const chip = el("button", {
         class: "prov-chip", type: "button",
         html: ICONS.graph + " Why selected " +
@@ -1840,6 +2314,14 @@ function renderPlan(resp) {
       left.appendChild(drawer);
       chip.addEventListener("click", () => { chip.classList.toggle("open"); drawer.classList.toggle("open"); });
 
+      const swap = el("button", {
+        class: "ex-swap", type: "button", title: "Swap for a graph-grounded alternative",
+        html: ICONS.swap + " Swap",
+      });
+      swap.style.display = "none";  // revealed by refreshSwapVisibility once alternatives load
+      swap.addEventListener("click", (e) => { e.stopPropagation(); openSwapPicker(row); });
+      left.appendChild(swap);
+
       row.appendChild(left);
 
       const parts = [];
@@ -1850,10 +2332,16 @@ function renderPlan(resp) {
 
       // Click the row (not its provenance chip) → walk THIS exercise's local graph.
       row.dataset.exerciseId = ex.exerciseId || "";
+      row.dataset.name = ex.name || ex.exerciseId || "exercise";
+      row.dataset.phase = phase;
+      if (ex.sets != null) row.dataset.sets = ex.sets;
+      if (ex.reps != null) row.dataset.reps = ex.reps;
+      if (ex.rest != null) row.dataset.rest = ex.rest;
       row.addEventListener("click", (e) => {
-        if (e.target.closest(".prov-chip, .prov-drawer")) return;  // chip owns its own toggle
-        loadExerciseGraph(ex.exerciseId, ex.name, row);
+        if (e.target.closest(".prov-chip, .prov-drawer, .ex-swap, .swap-picker")) return;
+        loadExerciseGraph(row.dataset.exerciseId, row.dataset.name, row);
       });
+      hydrateSwap(row);  // fetch alternatives → reveal Swap only if any exist
       phaseEl.appendChild(row);
     });
     output.appendChild(phaseEl);
@@ -1863,7 +2351,116 @@ function renderPlan(resp) {
   output.appendChild(buildSubstitutionsPanel(subs));
 
   updateEvidenceCards(claims, filteredOut, subs);
+
+  // Coach's PRIMARY action: finalize the (possibly de-selected) plan → POST /assign,
+  // where the server RE-ASSERTS the safety closure before persisting.
+  if ((view.workout || []).length) output.appendChild(buildAssignBar(resp));
+
   output.classList.add("show");
+}
+
+/* Finalize bar: a plan title + the PRIMARY "Finalize & assign" CTA. The CHECKED
+   ex-rows are the coach's selection; the server re-asserts safety on assign. */
+function buildAssignBar(resp) {
+  const bar = el("div", { class: "assign-bar" });
+  const first = (STATE.active && STATE.active.name ? STATE.active.name : "").split(/\s+/)[0];
+  const title = el("input", {
+    type: "text", class: "assign-title", "aria-label": "Plan title",
+    value: (first ? first + " · " : "") + "session",
+  });
+  const btn = el("button", { class: "gen-btn", type: "button", text: "Finalize & assign" });
+  bar.appendChild(title);
+  bar.appendChild(btn);
+  bar.appendChild(el("div", { class: "assign-hint",
+    text: "Uncheck any exercise to leave it out. On assign the server re-asserts the safety "
+        + "closure — a contraindicated exercise can never be saved, even if submitted." }));
+  btn.addEventListener("click", () => finalizeAssign(resp, title.value.trim(), btn));
+  return bar;
+}
+
+/* Collect the checked rows and POST /assign. The server returns the persisted plan
+   (kept exercises) + anything it DROPPED on safety re-assertion. */
+async function finalizeAssign(resp, titleValue, btn) {
+  const VALID_PHASE = { warmup: 1, main: 1, cooldown: 1 };
+  const exercises = Array.from(document.querySelectorAll("#workout-output .ex-row"))
+    .filter(r => { const c = r.querySelector(".ex-pick"); return c && c.checked; })
+    .map(r => {
+      const d = r.dataset;
+      const e = { exerciseId: d.exerciseId, name: d.name || d.exerciseId };
+      if (VALID_PHASE[d.phase]) e.phase = d.phase;
+      if (d.sets != null) e.sets = parseInt(d.sets, 10);
+      if (d.reps != null) e.reps = d.reps;
+      if (d.rest != null) e.rest = d.rest;
+      return e;
+    })
+    .filter(e => e.exerciseId);
+
+  if (!exercises.length) { renderAssignError("Select at least one exercise to assign."); return; }
+
+  btn.disabled = true;
+  btn.textContent = "Assigning…";
+  try {
+    const body = { memberId: STATE.memberId, title: titleValue || "Assigned session", exercises };
+    if (resp && resp.runId) body.runId = resp.runId;
+    const res = await fetch("/assign", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      renderAssignError("Assign failed (" + res.status + "): " + txt.slice(0, 300));
+      return;
+    }
+    renderAssignedPlan(await res.json());
+  } catch (err) {
+    renderAssignError("Network error: " + (err && err.message ? err.message : err));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Finalize & assign";
+  }
+}
+
+/* The persisted plan: kept exercises + any the server dropped on safety re-assertion
+   (the differentiated invariant — surfaced, never silent). */
+function renderAssignedPlan(plan) {
+  const prev = $("assigned-result");
+  if (prev) prev.remove();
+  const card = el("div", { class: "assigned-plan", id: "assigned-result" });
+  card.appendChild(el("div", { class: "ap-title", text: "Assigned · " + (plan.title || "session") }));
+  card.appendChild(el("div", { class: "ap-meta",
+    text: plan.planId + " · " + (plan.exercises || []).length + " exercise(s)"
+        + (plan.assignedAt ? " · " + shortDay(plan.assignedAt.slice(0, 10)) : "") }));
+
+  const list = el("div", { class: "ap-list" });
+  (plan.exercises || []).forEach(e => {
+    const item = el("div", { class: "ap-item" });
+    item.appendChild(el("span", { text: e.name || e.exerciseId }));
+    const parts = [];
+    if (e.sets != null) parts.push(e.sets + " ×");
+    if (e.reps != null) parts.push(e.reps);
+    if (parts.length) item.appendChild(el("span", { class: "ap-scheme", text: parts.join(" ") }));
+    list.appendChild(item);
+  });
+  card.appendChild(list);
+
+  const dropped = plan.droppedForSafety || [];
+  if (dropped.length) {
+    card.appendChild(el("div", { class: "ap-dropped",
+      html: "<b>" + dropped.length + " exercise(s) dropped by the safety re-assertion</b> — submitted but "
+          + "contraindicated for this member, so the server refused to persist them. The deterministic "
+          + "closure holds even at finalize." }));
+  }
+  $("workout-output").appendChild(card);
+  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function renderAssignError(msg) {
+  const prev = $("assigned-result");
+  if (prev) prev.remove();
+  const card = el("div", { class: "ap-dropped", id: "assigned-result", text: msg });
+  $("workout-output").appendChild(card);
+  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function buildSubstitutionsPanel(subs) {
@@ -1986,12 +2583,13 @@ const copilotOutput = $("copilot-output");
 
 function renderCopilotResponse(resp) {
   const msgEl = el("div", { class: "copilot-msg" });
-  if (resp.answer) msgEl.appendChild(el("div", { text: resp.answer }));
+  if (resp.answer) msgEl.appendChild(el("div", { html: fmtBrief(resp.answer) }));
 
   (resp.brief && resp.brief.tasks ? resp.brief.tasks : []).forEach(t => {
     const block = el("div", { class: "msg-block" });
     block.appendChild(el("div", { class: "msg-block-label", text: t.type || "task" }));
-    block.appendChild(el("div", { text: t.text || "" }));
+    block.appendChild(el("div", { html: fmtBrief(t.text || "") }));
+    if (t.type === "celebrate") block.appendChild(el("span", { class: "brief-hint", text: CELEBRATE_HINT }));
     msgEl.appendChild(block);
   });
 
@@ -2204,26 +2802,14 @@ async function loadSeries() {
   } catch (err) {
     SERIES = null;
     $("charts-strip").style.display = "none";
-    $("adherence-value").textContent = "—";
-    $("sleep-value").textContent = "—";
   }
 }
 
 /* Left-rail adherence% (latest) + avg sleep — walked from the same /series. */
 function hydrateSnapshotSeries() {
   if (!SERIES) return;
-  const adh = SERIES.adherence || [];
-  const sleep = SERIES.sleep || [];
-  const adhEl = $("adherence-value");
-  if (adh.length) {
-    const latest = adh[adh.length - 1].pct;
-    adhEl.textContent = latest + "%";
-    adhEl.classList.toggle("declining", adh.length >= 2 && latest < adh[0].pct);
-  }
-  if (sleep.length) {
-    $("sleep-value").textContent = (sleep.reduce((a, b) => a + b, 0) / sleep.length).toFixed(1) + " hrs";
-  }
-  hydrateStatusChips(adh, sleep, SERIES.engagement || []);
+  // Left-rail adherence/sleep rows were removed (shown in Member trends charts + topbar chips).
+  hydrateStatusChips(SERIES.adherence || [], SERIES.sleep || [], SERIES.engagement || []);
 }
 
 /* Per-member topbar status chips — derived from THIS member's series, not the
@@ -2308,16 +2894,15 @@ function hydrateSnapshot(m) {
     [m.age, m.memberSince ? "Member since " + shortMonth(m.memberSince) : null]
       .filter(Boolean).join(" · ");
 
+  // Tags carry injuries only — goals live in the dedicated "Goals & targets" card
+  // (priority + target date), so they're not duplicated as flat tags here.
   const tags = $("snapshot-tags");
   tags.innerHTML = "";
-  (m.goals || []).slice(0, 3).forEach(g =>
-    tags.appendChild(el("span", { class: "tag goal", text: g })));
   (m.injuries || []).forEach(inj =>
     tags.appendChild(el("span", { class: "tag injury",
       text: inj.status ? inj.region + " — " + inj.status : inj.region })));
+  renderGoals(m);
 
-  $("snapshot-equipment").textContent = (m.equipment || []).join(" · ") || "—";
-  $("snapshot-equipment").title = (m.equipment || []).join(", ");
   $("snapshot-pref").textContent = m.sessionPref ? m.sessionPref + " min / session" : "—";
 
   const firstName = (m.name || "").split(/\s+/)[0] || "the member";
@@ -2347,14 +2932,50 @@ function hydrateSnapshot(m) {
   if (m.sessionPref) $("timeWindowMin").value = m.sessionPref;
 }
 
-/* Coach-voice prompt: third person about the member, protecting the primary
-   injury region. Derived from /members — never first-person ("me"/"my"). */
+/* Goals & targets card — structured member goals (text + priority + target date)
+   from /members, ordered by priority. Display data (walked Member node props); the
+   snapshot tags carry only injuries now. */
+function renderGoals(m) {
+  const card = $("goals-card");
+  const list = $("goals-list");
+  list.innerHTML = "";
+  const goals = (m.goalsDetailed || []).slice()
+    .sort((a, b) => (a.priority || 9) - (b.priority || 9));
+  if (!goals.length) { card.style.display = "none"; return; }
+  goals.forEach(g => {
+    const row = el("div", { class: "goal-row" });
+    const head = el("div", { class: "goal-head" });
+    if (g.priority != null) head.appendChild(el("span", { class: "goal-pri p" + g.priority, text: "P" + g.priority }));
+    head.appendChild(el("span", { class: "goal-text", text: g.text }));
+    row.appendChild(head);
+    row.appendChild(el("div", { class: "goal-target", text: goalTargetLabel(g.targetDate) }));
+    list.appendChild(row);
+  });
+  card.style.display = "";
+}
+
+/* "Target {date} · N days to go" — the date is real (graph); days-to-go is a live UI
+   countdown (browser now), never a graph fact. Null target → stated, not invented. */
+function goalTargetLabel(iso) {
+  if (!iso) return "No target date set";
+  const d = new Date(iso + "T00:00:00");
+  if (isNaN(d)) return "Target " + iso;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = Math.round((d - today) / 86400000);
+  const when = d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  if (days > 0) return "Target " + when + " · " + days + " day" + (days === 1 ? "" : "s") + " to go";
+  if (days === 0) return "Target " + when + " · today";
+  return "Target " + when + " · passed";
+}
+
+/* Coach-voice prompt: third person about the member, derived from /members (never
+   first-person). A BALANCED goal-based ask — deliberately NOT an "avoid the injured
+   region" ask: the deterministic safety closure protects the injury regardless of
+   wording, whereas an injury-region ask resolves ONTO the contraindicated region and
+   degrades to thin (no plan). Goal-based grounds across every seed member. */
 function coachVoicePrompt(m) {
   const first = (m.name || "").split(/\s+/)[0] || "the member";
-  const region = (m.injuries || [])[0] && (m.injuries || [])[0].region;
-  return region
-    ? "Build " + first + " a session that protects their " + region + "."
-    : "Build " + first + " a balanced session for their goals.";
+  return "Build " + first + " a balanced session for their goals.";
 }
 
 /* ── Interactive equipment selector ─────────────────────────────────────────── */
@@ -2418,7 +3039,9 @@ async function hydrateBrief() {
     tasks.forEach(t => {
       const row = el("div", { class: "brief-task" });
       row.appendChild(el("span", { class: "brief-dot " + briefDotKind(t.type) }));
-      row.appendChild(el("div", { text: t.text || "" }));
+      const body = el("div", { html: fmtBrief(t.text || "") });
+      if (t.type === "celebrate") body.appendChild(el("span", { class: "brief-hint", text: CELEBRATE_HINT }));
+      row.appendChild(body);
       tasksEl.appendChild(row);
     });
     // The graph trace behind the brief is an on-demand citation (grouped-by-signal),
@@ -2459,6 +3082,59 @@ async function hydrateActiveMember() {
   if (STATE.active) hydrateSnapshot(STATE.active);
   paintMuscleMap();
   await Promise.all([loadSeries(), hydrateBrief()]);
+  renderBiometrics();
+}
+
+/* Recovery & biometrics card — every value is a walked node prop from the active
+   /members snapshot (HAS_BIOMARKER / HAS_LAB_RESULT) plus the /series sleep array.
+   Single-point biomarkers (HRV, resting HR) show no trend line; only the real
+   7-night sleep series gets a sparkline. Nothing is fabricated. */
+function renderBiometrics() {
+  const card = $("biometrics-card");
+  const b = (STATE.active && STATE.active.biometrics) || {};
+
+  const rec = $("biom-recovery");
+  rec.innerHTML = "";
+  if (b.hrvMs != null) rec.appendChild(biomStat(b.hrvMs + " ms", "HRV"));
+  if (b.restingHrBpm != null) rec.appendChild(biomStat(b.restingHrBpm + " bpm", "Resting HR"));
+  if (b.bodyFatPct != null) rec.appendChild(biomStat(b.bodyFatPct + "%", "body fat"));
+  if (b.leanMassKg != null) rec.appendChild(biomStat(b.leanMassKg + " kg", "lean mass"));
+
+  const read = $("biom-read");
+  if (b.bodyFatPct != null || b.leanMassKg != null) {
+    read.innerHTML = "";
+    read.appendChild(el("span", { class: "biom-read-tag", text: "Coach read" }));
+    read.appendChild(document.createTextNode(coachRead(b)));
+    read.style.display = "";
+  } else {
+    read.style.display = "none";
+  }
+
+  card.style.display = rec.childNodes.length ? "" : "none";
+}
+
+function biomStat(value, label) {
+  const stat = el("div", { class: "biom-stat" });
+  stat.appendChild(el("div", { class: "biom-big", text: value }));
+  stat.appendChild(el("div", { class: "biom-label", text: label }));
+  return stat;
+}
+
+/* Factual, coach-framed read — restates walked DEXA + weight-trend facts only,
+   never a clinical verdict. */
+function coachRead(b) {
+  const parts = [];
+  if (b.leanMassKg != null) parts.push("Lean mass " + b.leanMassKg + " kg");
+  if (b.bodyFatPct != null) parts.push("body fat " + b.bodyFatPct + "%");
+  let s = parts.join(" · ");
+  if (b.dexaDate) s += " (DEXA " + shortDay(b.dexaDate) + ")";
+  const wt = b.weightTrendKg || [];
+  if (wt.length >= 2) {
+    const delta = +(wt[wt.length - 1].kg - wt[0].kg).toFixed(1);
+    const dir = delta > 0 ? "up" : delta < 0 ? "down" : "flat";
+    s += ". Weight " + dir + (delta ? " " + Math.abs(delta) + " kg" : "") + " across " + wt.length + " readings";
+  }
+  return s ? " " + s + "." : "";
 }
 
 /* Member-driven muscle map: sex-correct body, the week's worked muscles, and the
@@ -2570,6 +3246,14 @@ async function boot() {
   await loadRoster();
   await hydrateActiveMember();
 }
+
+/* Collapsible rails: toggle .collapsed; re-fit charts to the new center width. */
+document.querySelectorAll(".rail-toggle").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    btn.closest("aside").classList.toggle("collapsed");
+    window.dispatchEvent(new Event("resize"));
+  });
+});
 
 window.addEventListener("load", boot);
 window.addEventListener("resize", renderCharts);
