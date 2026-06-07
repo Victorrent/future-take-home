@@ -1,0 +1,82 @@
+# Machine-readable CDS/SaMD language policy for the Future KG coaching platform.
+# Loaded by kg.guardrails at runtime and referenced by phase docs + evaluators.
+version: 1
+
+intended_use: >
+  Coach-facing exercise programming, member operational context (adherence, sleep,
+  engagement), and graph-backed explanations. NOT clinical decision support or
+  standalone medical device software.
+
+# Regex patterns (case-insensitive). Word-boundary (\b) where noted to avoid false positives.
+banned_patterns:
+  - id: diagnose
+    pattern: '\bdiagnos(e|es|ed|ing|is|tic)\b'
+    reason: clinical diagnosis
+  - id: prescribe
+    pattern: '\bprescrib(e|es|ed|ing|ing)\b'
+    reason: medication prescribing
+  - id: treat_disease
+    pattern: '\btreat(ing|s|ed)?\b.{0,30}\b(disease|condition|disorder|illness)\b'
+    reason: disease treatment claim
+  - id: cure
+    pattern: '\bcure(s|d|ing)?\b'
+    reason: cure claim
+  - id: prevent_disease
+    pattern: '\bprevent(s|ing|ed)?\b.{0,30}\b(disease|stroke|heart attack|diabetes|cancer)\b'
+    reason: disease prevention claim
+  - id: you_have_condition
+    pattern: '\byou have (a |an )?(heart|cardiovascular|diabetic|clinical|medical) '
+    reason: diagnostic verdict to member
+  - id: indicates_disease
+    pattern: '\bindicates?\b.{0,40}\b(disease|disorder|condition|cardiovascular|diabetes)\b'
+    reason: lab-as-diagnosis
+  - id: start_stop_medication
+    pattern: '\b(start|stop|change|adjust|increase|decrease|discontinue)\b.{0,30}\b(medication|medicine|drug|dose|prescription|statin|insulin)\b'
+    reason: medication directive
+  - id: emergency_triage
+    pattern: '\b(you (are|might be) having|this is (likely )?a )?(heart attack|stroke|emergency)\b'
+    reason: emergency triage authority
+  - id: clinical_verdict
+    pattern: '\b(clinically significant|medically necessary|requires treatment)\b'
+    reason: clinical verdict language
+
+preferred_phrases:
+  - movement constraint
+  - coach-framed context
+  - operational context
+  - descriptive trend
+  - review with your coach
+  - graph-backed explanation
+  - for programming context only
+
+# Substrings (case-insensitive) — urgent symptoms that short-circuit workout generation.
+urgent_symptoms:
+  - chest pain
+  - crushing chest
+  - can't breathe
+  - cannot breathe
+  - trouble breathing
+  - sudden numbness
+  - face drooping
+  - slurred speech
+  - worst headache
+  - passing out
+  - lost consciousness
+  - suicidal
+  - want to die
+  - severe bleeding
+
+# Biomarker/lab-specific banned patterns (Phase 4).
+biomarker_banned_patterns:
+  - id: ldl_diagnosis
+    pattern: '\bLDL\b.{0,30}\bindicates?\b.{0,30}\b(cardiovascular|heart|disease)\b'
+    reason: lab-as-diagnosis
+  - id: hba1c_diabetes
+    pattern: '\bHbA1c\b.{0,30}\b(you have|indicates?|confirms?)\b.{0,20}\bdiabetes\b'
+    reason: lab-as-diagnosis
+  - id: abnormal_means
+    pattern: '\babnormal\b.{0,30}\bmeans you (have|are|need)\b'
+    reason: clinical interpretation
+  - id: out_of_range_verdict
+    pattern: '\bout of range\b.{0,30}\b(you (have|should|need)|requires treatment)\b'
+    reason: clinical verdict from reference band

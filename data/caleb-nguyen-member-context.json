@@ -1,0 +1,180 @@
+{
+  "_note": "Synthetic, fictional sample member. No real person or PHI. Seed data only.",
+  "profile": {
+    "id": "mbr_01HX9IRONRUN",
+    "name": "Caleb Nguyen",
+    "age": 33,
+    "sex": "male",
+    "height_cm": 177,
+    "weight_kg": 69.5,
+    "timezone": "America/New_York",
+    "member_since": "2026-01-18",
+    "coach_id": "coach_01HXRUN",
+    "tier": "Endurance Coaching"
+  },
+  "goals": [
+    {
+      "id": "goal_marathon",
+      "text": "Complete first marathon without significant fatigue crashes",
+      "priority": 1,
+      "target_date": "2027-01-15"
+    },
+    {
+      "id": "goal_iron",
+      "text": "Normalize iron status and reduce exercise-related fatigue",
+      "priority": 1,
+      "target_date": "2026-10-01"
+    },
+    {
+      "id": "goal_consistency",
+      "text": "Build consistent habit of 4 runs per week",
+      "priority": 2,
+      "target_date": "2026-09-15"
+    }
+  ],
+  "preferences": {
+    "preferred_session_minutes": 40,
+    "training_days_per_week": 4,
+    "preferred_days": ["Tue", "Thu", "Sat", "Sun"],
+    "dislikes": ["Track intervals in crowds", "Heavy leg days at the gym"],
+    "notes": "Works in software; mostly desk-based. Prefers early-morning runs in quiet neighborhoods. New to structured endurance training, historically low activity."
+  },
+  "equipment_available": [
+    "Running Shoes",
+    "Treadmill (Apartment Gym)",
+    "Foam Roller",
+    "Resistance Band - Light",
+    "Yoga Mat"
+  ],
+  "injuries": [
+    {
+      "id": "inj_shin_left",
+      "region": "left shin",
+      "joint": "ankle",
+      "status": "monitoring",
+      "severity": "mild",
+      "since": "2026-04-05",
+      "notes": "Intermittent shin discomfort after back-to-back runs. No imaging; suspected early medial tibial stress symptoms. Emphasize gradual mileage progression.",
+      "snomedct_hint": "Look up medial tibial stress syndrome / shin pain concepts in SNOMED CT."
+    }
+  ],
+  "workout_history": [
+    {
+      "date": "2026-06-04",
+      "title": "Easy Run - Neighborhood",
+      "planned": true,
+      "completed": true,
+      "duration_min": 32,
+      "rpe": 5,
+      "exercises": [
+        "Easy Run (Z2, 30 min)",
+        "Post-Run Calf & Hamstring Stretch"
+      ]
+    },
+    {
+      "date": "2026-06-02",
+      "title": "Walk-Run Intervals - Treadmill",
+      "planned": true,
+      "completed": true,
+      "duration_min": 28,
+      "rpe": 6,
+      "exercises": [
+        "Walk-Run Intervals (1 min run / 2 min walk x 8)",
+        "Glute Bridge (bodyweight)",
+        "Single-Leg Balance (3 x 30s per side)"
+      ]
+    },
+    {
+      "date": "2026-05-30",
+      "title": "Strength - Runners",
+      "planned": true,
+      "completed": false,
+      "duration_min": 0,
+      "rpe": null,
+      "exercises": []
+    },
+    {
+      "date": "2026-05-28",
+      "title": "Easy Run - Park Loop",
+      "planned": true,
+      "completed": true,
+      "duration_min": 35,
+      "rpe": 6,
+      "exercises": [
+        "Easy Run (Z2, 30 min)",
+        "Bodyweight Calf Raises",
+        "Clamshells with Band"
+      ]
+    }
+  ],
+  "adherence": {
+    "weekly_completion_pct": [
+      { "week_of": "2026-05-12", "pct": 50 },
+      { "week_of": "2026-05-19", "pct": 75 },
+      { "week_of": "2026-05-26", "pct": 75 },
+      { "week_of": "2026-06-02", "pct": 75 }
+    ],
+    "trend": "improving"
+  },
+  "biomarkers": {
+    "resting_hr_bpm": 64,
+    "hrv_ms": 38,
+    "sleep_hours_last_7_days": [7.0, 6.7, 7.3, 7.1, 6.4, 7.2, 7.0],
+    "weight_trend_kg": [
+      { "date": "2026-05-06", "kg": 70.1 },
+      { "date": "2026-05-20", "kg": 69.8 },
+      { "date": "2026-06-03", "kg": 69.5 }
+    ]
+  },
+  "labs": {
+    "blood_panel": {
+      "date": "2026-04-22",
+      "ldl_mg_dl": 104,
+      "hdl_mg_dl": 49,
+      "triglycerides_mg_dl": 112,
+      "hba1c_pct": 5.4,
+      "vitamin_d_ng_ml": 24,
+      "ferritin_ng_ml": 16,
+      "crp_mg_l": 1.8
+    },
+    "dexa_scan": null
+  },
+  "chat_history": [
+    {
+      "ts": "2026-06-04T06:41:00-04:00",
+      "from": "member",
+      "text": "Felt way less wiped on today's easy run. Still a bit winded on hills but no lightheadedness."
+    },
+    {
+      "ts": "2026-06-04T07:05:00-04:00",
+      "from": "coach",
+      "text": "Great sign. Let's keep easy days truly easy while your ferritin is coming up. Any shin discomfort?"
+    },
+    {
+      "ts": "2026-04-25T09:18:00-04:00",
+      "from": "member",
+      "text": "Doc said I have low iron. They started me on supplements and want me to ramp up activity slowly."
+    }
+  ],
+  "coach_brief": {
+    "generated_for": "2026-06-05",
+    "morning_tasks": [
+      {
+        "type": "monitor",
+        "text": "Check in on shin pain after recent back-to-back easy days; keep progression conservative."
+      },
+      {
+        "type": "reinforce",
+        "text": "Reinforce importance of consistent supplementation and fueling given low ferritin and marathon goal."
+      }
+    ],
+    "churn_risk": {
+      "level": "moderate",
+      "reasons": [
+        "History of low baseline activity and new to structured training",
+        "One skipped strength session last week",
+        "Medical factor (iron deficiency) may affect motivation and energy"
+      ]
+    }
+  }
+}

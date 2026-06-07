@@ -1,0 +1,2578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Future · Coach Dashboard</title>
+<meta name="description" content="Graph-grounded coaching dashboard for Future 1:1 personal training. Generate injury-safe workout plans with full provenance." />
+<!-- Brand faces self-hosted (HIPAA ADR #3: zero external egress) — woff2 in
+     assets/fonts/, @font-face in fonts.css. Matches assessment-ui.html. -->
+<link rel="stylesheet" href="fonts.css" />
+<style>
+/* ── FUTURE design tokens (future-design-system.md — authoritative) ────────── */
+:root {
+  /* White canvas — clean, premium, calm. Near-black --ink is reserved for full-bleed
+     emphasis bands (topbar, disclaimer, muscle-map stage), never the page itself. */
+  --bg: #060A07;               /* near-black page canvas */
+  --surface: #0E1410;          /* card surface, lifted from canvas */
+  --surface-2: #161D18;        /* nested panels / input backgrounds */
+  --ink: #010703;              /* near-black: deepest inset (muscle-map stage) */
+  --border: rgba(255,255,255,0.10);
+  --border-dark: rgba(255,255,255,0.16);
+  --text: #FFFFFF;
+  --text-muted: #B6B7B8;
+  --text-on-dark: #FFFFFF;
+  --text-on-dark-muted: #B6B7B8;
+  --accent: #65D92B;
+  --accent-hover: #58C424;
+  --pop: #FED009;
+
+  /* Semantic state colors — re-tuned for dark surfaces (lime/amber/red read on near-black) */
+  --ink-on-light: #74E03A;     /* bright lime — AA state text/badges on dark */
+  --warn-text: #F5C04D;
+  --danger-text: #FF8A7E;
+  --accent-soft: rgba(101,217,43,0.15);   /* lime fill on dark */
+  --warn-soft: rgba(245,166,35,0.15);
+  --danger-soft: rgba(255,122,110,0.16);
+
+  --r-card: 14px;
+  --r-sm: 8px;
+  --r-pill: 999px;
+  --shadow-hover: 0 16px 44px rgba(0,0,0,0.55);
+  --font-display: 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+
+  /* assessment-ui shared scales + aliases (token convergence) */
+  --accent-ink: #6FDD33;   /* bright lime — eyebrow/kicker on dark */
+  --flag: #F5A623;
+  --text-xs:13px; --text-sm:15px; --text-base:17px;
+  --text-lg:21px; --text-xl:28px; --text-2xl:40px;
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px;
+  --space-6:24px; --space-8:32px; --space-10:40px; --space-12:48px;
+  --space-16:64px; --space-20:80px;
+}
+
+/* ── Reset ─────────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'tnum' on, 'lnum' on;
+}
+h1,h2,h3,h4,h5,h6,p { margin: 0; }
+button { cursor: pointer; font-family: inherit; }
+input, textarea { font-family: inherit; }
+
+/* Display face for headings, eyebrows, buttons, numerals */
+.topbar-logo, .topbar-cta, .card-title, .member-name, .gen-btn, .workout-rec,
+.phase-header, .ex-scheme, .ex-name, .prov-section-title, .chart-title,
+.qp-btn, .copilot-send, .stat-value, .disclaimer strong, .eyebrow {
+  font-family: var(--font-display);
+}
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; line-height: 1.06; }
+.eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--accent-ink);   /* lime kicker (AA-safe on white), per assessment-ui */
+}
+.eyebrow--muted { color: var(--text-muted); }
+
+/* ── Coaching disclaimer (dark band, lime keyword) ─────────────────────────── */
+.disclaimer {
+  padding: 9px 24px;
+  background: var(--ink);
+  border-bottom: 2px solid var(--accent);
+  font-size: 12px;
+  color: var(--text-on-dark);
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+.disclaimer strong { font-weight: 800; color: var(--accent); }
+
+/* ── Top bar ───────────────────────────────────────────────────────────────── */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 24px;
+  height: 60px;
+  background: var(--ink);
+  color: var(--text-on-dark);
+  border-bottom: 1px solid var(--border-dark);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.topbar-logo {
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--text-on-dark);
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+}
+.topbar-logo span { color: var(--accent); }
+.member-switcher { position: relative; flex-shrink: 0; }
+.topbar-member-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid var(--border-dark);
+  border-radius: var(--r-pill);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-on-dark);
+  min-height: 40px;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.topbar-member-chip:hover { background: rgba(255,255,255,0.14); }
+.member-switcher.open .topbar-member-chip { background: rgba(255,255,255,0.16); border-color: var(--accent); }
+.switcher-chev { color: var(--text-on-dark-muted); transition: transform 150ms ease; flex-shrink: 0; }
+.member-switcher.open .switcher-chev { transform: rotate(180deg); }
+.switcher-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 300px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-hover);
+  padding: 6px;
+  z-index: 200;
+  animation: fadeUp 140ms ease both;
+}
+.member-switcher.open .switcher-panel { display: block; }
+.switcher-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: 0;
+  border-radius: var(--r-sm);
+  padding: 10px 11px;
+  transition: background 120ms ease;
+}
+.switcher-option:hover { background: var(--surface-2); }
+.switcher-option.active { background: var(--surface-2); }
+.switcher-option .so-avatar {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800;
+  font-family: var(--font-display);
+  flex-shrink: 0;
+}
+.switcher-option.active .so-avatar { background: var(--accent); border-color: transparent; color: var(--ink); }
+.switcher-option .so-body { min-width: 0; flex: 1; }
+.switcher-option .so-name {
+  font-size: 13px; font-weight: 700; color: var(--text);
+  font-family: var(--font-display); letter-spacing: -0.01em;
+  display: flex; align-items: center; gap: 6px;
+}
+.switcher-option .so-check { color: var(--ink-on-light); flex-shrink: 0; display: none; }
+.switcher-option.active .so-check { display: inline-flex; }
+.switcher-option .so-meta {
+  font-size: 11px; color: var(--text-muted);
+  line-height: 1.4; margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.switcher-option .so-equip {
+  font-family: var(--font-mono);
+  font-size: 10px; color: var(--text-muted);
+  margin-top: 3px; display: block;
+}
+.avatar {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--ink);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800;
+  font-family: var(--font-display);
+  flex-shrink: 0;
+}
+.topbar-status { display: flex; gap: 8px; margin-left: 8px; align-items: center; }
+.status-chip {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: var(--r-pill);
+  display: flex; align-items: center; gap: 5px;
+  white-space: nowrap;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border-dark);
+  color: var(--text-on-dark-muted);
+}
+.status-chip .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.status-chip.due .dot { background: var(--accent); }
+.status-chip.down .dot { background: var(--pop); }
+.status-chip.stable .dot { background: var(--text-on-dark-muted); }
+.topbar-cta {
+  background: var(--accent);
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--r-pill);
+  padding: 11px 22px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  margin-left: auto;
+  min-height: 44px;
+  transition: background 150ms ease, transform 100ms ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.topbar-cta:hover { background: var(--accent-hover); }
+.topbar-cta:active { transform: translateY(1px); }
+
+/* ── 3-zone layout ─────────────────────────────────────────────────────────── */
+.layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 388px;
+  grid-template-rows: 1fr auto;
+  gap: 0;
+  min-height: calc(100vh - 60px);
+}
+.left-rail {
+  padding: 20px 16px;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  overflow-y: auto;
+  max-height: calc(100vh - 60px);
+  position: sticky;
+  top: 60px;
+}
+.center-col { padding: 24px; overflow-y: auto; min-width: 0; }
+.right-rail {
+  padding: 20px 16px;
+  border-left: 1px solid var(--border);
+  background: var(--surface-2);
+  overflow-y: auto;
+  max-height: calc(100vh - 60px);
+  position: sticky;
+  top: 60px;
+}
+.bottom-strip {
+  grid-column: 2 / 3;
+  grid-row: 2;
+  padding: 20px 24px 28px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  min-width: 0;
+}
+
+/* ── Cards ─────────────────────────────────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  padding: 16px;
+}
+.card + .card { margin-top: 12px; }
+/* assessment-ui signature: lime top accent bar + hover lift on surface cards */
+.card, .gen-card, .chart-card {
+  position: relative;
+  overflow: hidden;
+  transition: box-shadow 180ms ease, transform 180ms ease;
+}
+/* No lime top-bar on dark — cards read clean like the product app screens. */
+.card:hover, .chart-card:hover { box-shadow: var(--shadow-hover); transform: translateY(-2px); }
+.card-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+/* ── Member snapshot (left rail) ───────────────────────────────────────────── */
+.member-name {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 2px;
+}
+.member-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
+.member-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.tag {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.tag.injury { background: var(--danger-soft); color: var(--danger-text); border-color: transparent; }
+.tag.goal { background: var(--accent-soft); color: var(--ink-on-light); border-color: transparent; }
+.member-stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.member-stat-row:first-of-type { border-top: 0; }
+.stat-label { color: var(--text-muted); }
+.stat-value { font-weight: 700; text-align: right; }
+.stat-value.declining { color: var(--warn-text); }
+.today-line {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.today-line b { font-weight: 700; }
+
+/* ── Morning brief ─────────────────────────────────────────────────────────── */
+.brief-task {
+  display: flex;
+  gap: 9px;
+  padding: 9px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  border-top: 1px solid var(--border);
+}
+.brief-task:first-of-type { border-top: 0; }
+.brief-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 5px;
+}
+.brief-dot.celebrate { background: var(--accent); }
+.brief-dot.risk { background: var(--pop); }
+.brief-dot.medication { background: var(--text-muted); }
+/* Connection/auth error banner — silent fetch failures must surface, not hide. */
+.conn-error {
+  margin: 0 24px 12px;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+/* Graph-reasoning citation (collapsed link → grouped-by-signal table) ─────────── */
+.gr-cite-wrap { margin-top: 8px; }
+.gr-cite {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; padding: 5px 10px;
+  border-radius: var(--r-pill); border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); cursor: pointer; min-height: 30px;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.gr-cite:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--ink-on-light); }
+.gr-cite svg { width: 13px; height: 13px; }
+.gr-cite .pip {
+  font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);
+  background: var(--surface-2); border-radius: var(--r-pill); padding: 1px 6px;
+}
+.gr-cite .chev { transition: transform 150ms ease; }
+.gr-cite.open .chev { transform: rotate(180deg); }
+.gr-panel { display: none; margin-top: 8px; animation: fadeUp 150ms ease both; }
+.gr-panel.open { display: block; }
+.graph-reasoning { border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); }
+.gr-group { padding: 10px 12px; border-top: 1px solid var(--border); }
+.gr-group:first-child { border-top: 0; }
+.gr-group-head {
+  font-family: var(--font-display); font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted);
+  margin-bottom: 6px; display: flex; align-items: center; gap: 6px;
+}
+.gr-count {
+  font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+  color: var(--ink-on-light); background: var(--accent-soft);
+  border-radius: var(--r-pill); padding: 0 6px;
+}
+.gr-row {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+  padding: 4px 0; font-size: 12px; line-height: 1.4;
+}
+.gr-from, .gr-to { color: var(--text); font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.gr-to { text-align: right; }
+.gr-verb {
+  font-size: 10px; color: var(--ink-on-light); background: var(--accent-soft);
+  border-radius: var(--r-pill); padding: 1px 8px; white-space: nowrap; justify-self: center;
+}
+.gr-row.gr-extra { display: none; }
+.gr-group.gr-open .gr-row.gr-extra { display: grid; }
+.gr-more { font-size: 11px; color: var(--text-muted); padding: 6px 0 0; background: none; border: 0; cursor: pointer; font-weight: 600; }
+.gr-more:hover { color: var(--accent); }
+
+/* ── Quick prompts ─────────────────────────────────────────────────────────── */
+.quick-prompts { display: flex; flex-direction: column; gap: 6px; }
+.qp-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  min-height: 44px;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.qp-btn:hover { border-color: var(--ink); background: var(--surface-2); }
+.qp-btn:disabled { opacity: 0.5; cursor: wait; }
+
+/* ── Coach card ────────────────────────────────────────────────────────────── */
+.coach-card { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.coach-avatar {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700;
+  font-family: var(--font-display);
+  flex-shrink: 0;
+}
+.coach-card > div:last-child { min-width: 0; }
+.coach-name { font-size: 13px; font-weight: 600; }
+.coach-role {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+}
+
+/* ── Workout generator (center) ────────────────────────────────────────────── */
+.gen-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  padding: 22px;
+}
+.gen-card h1 {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 4px 0 14px;
+}
+.gen-card textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  padding: 13px 14px;
+  font-size: 15px;
+  color: var(--text);
+  resize: vertical;
+  min-height: 58px;
+  line-height: 1.5;
+}
+.gen-card textarea:focus { outline: 2px solid var(--ink); outline-offset: 1px; border-color: transparent; }
+.gen-card textarea::placeholder { color: var(--text-muted); }
+/* Equipment selector — toggleable chips (white default, lime when active) */
+.equip-selector { margin-top: 16px; }
+.equip-label {
+  font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--text-muted); margin-bottom: 8px;
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+}
+.equip-label .equip-hint { font-weight: 500; letter-spacing: 0; text-transform: none; font-size: 11px; }
+.equip-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.equip-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 13px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px; font-weight: 600;
+  min-height: 34px;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.equip-chip .equip-tick {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 1.5px solid var(--border);
+  display: inline-flex; align-items: center; justify-content: center;
+  color: transparent; flex-shrink: 0;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.equip-chip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.equip-chip.on .equip-tick { background: var(--ink); border-color: var(--ink); color: var(--accent); }
+.equip-chip:not(.on):hover { border-color: var(--ink); color: var(--text); }
+.equip-empty { font-size: 12px; color: var(--text-muted); font-style: italic; }
+.gen-controls { display: flex; gap: 14px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+.gen-controls label { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; }
+.gen-controls input[type="number"] {
+  width: 70px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 9px 8px;
+  font-size: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: center;
+  min-height: 44px;
+  color-scheme: dark;            /* native spinner arrows render light on the dark field */
+  accent-color: var(--accent);   /* and tinted to the brand lime */
+}
+.gen-controls input[type="number"]:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+.member-code { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+.gen-btn {
+  background: var(--accent);
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--r-pill);
+  padding: 12px 26px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  margin-left: auto;
+  min-height: 44px;
+  transition: background 150ms ease, transform 100ms ease;
+}
+.gen-btn:hover { background: var(--accent-hover); transform: translateY(-1px); }
+.gen-btn:disabled { opacity: 0.5; cursor: wait; transform: none; }
+
+/* ── Generated workout ─────────────────────────────────────────────────────── */
+#workout-output { margin-top: 22px; display: none; }
+#workout-output.show { display: block; animation: fadeUp 200ms ease both; }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.workout-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.workout-rec { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; flex: 1; min-width: 200px; }
+.safety-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.sbadge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 11px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-mono);
+}
+.sbadge.pass { background: var(--accent-soft); color: var(--ink-on-light); }
+.sbadge.warn { background: var(--warn-soft); color: var(--warn-text); }
+.sbadge.neutral { background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
+
+/* Safety notice strip */
+.safety-notice {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.safety-notice .si { color: var(--ink-on-light); flex-shrink: 0; margin-top: 1px; }
+
+/* Phase blocks */
+.phase-block { border: 1px solid var(--border); border-radius: var(--r-card); overflow: hidden; margin-bottom: 12px; }
+.phase-header {
+  display: flex; align-items: center; gap: 9px;
+  padding: 10px 16px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+.phase-dot { width: 8px; height: 8px; border-radius: 50%; }
+.phase-dot.warmup { background: var(--pop); }
+.phase-dot.main { background: var(--accent); }
+.phase-dot.cooldown { background: var(--ink); }
+.phase-count { margin-left: auto; font-family: var(--font-mono); font-weight: 400; letter-spacing: 0; }
+
+/* Exercise rows */
+.ex-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 14px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  align-items: start;
+}
+.ex-row:first-of-type { border-top: 0; }
+.ex-name { font-size: 14px; font-weight: 600; }
+.ex-rationale { font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.45; }
+.ex-tags { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+.ex-tag {
+  font-size: 10px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+.ex-scheme {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* ── Provenance reason chip (collapsed) ────────────────────────────────────── */
+.prov-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  margin-top: 8px;
+  min-height: 32px;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.prov-chip:hover { border-color: var(--ink); background: var(--surface-2); }
+.prov-chip .chev { transition: transform 150ms ease; }
+.prov-chip.open .chev { transform: rotate(180deg); }
+.prov-chip .pip {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.prov-chip svg { width: 13px; height: 13px; }
+
+/* ── Provenance drawer (expanded) ──────────────────────────────────────────── */
+.prov-drawer { display: none; margin-top: 8px; animation: fadeUp 150ms ease both; }
+.prov-drawer.open { display: block; }
+.prov-section {
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  margin-bottom: 6px;
+}
+.prov-section.muted { background: var(--surface); }
+.prov-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.prov-section-title svg { width: 13px; height: 13px; opacity: 0.65; }
+.prov-bullet { font-size: 13px; line-height: 1.5; padding: 2px 0; color: var(--text); }
+
+/* Breadcrumb path: linked pill-nodes with arrows */
+.graph-path { display: flex; align-items: center; gap: 6px 5px; flex-wrap: wrap; }
+.path-node {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  white-space: normal;            /* let long labels wrap inside the pill, not overflow */
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.path-node.highlight { background: var(--accent-soft); border-color: var(--accent); color: var(--ink-on-light); }
+.path-node.filtered { background: var(--danger-soft); border-color: transparent; color: var(--danger-text); }
+.path-arrow { font-size: 12px; color: var(--text-muted); padding: 0; flex-shrink: 0; }
+
+/* Filtered-out list */
+.filtered-item {
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+.filtered-item:first-of-type { border-top: 0; }
+.filtered-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.filtered-name { font-weight: 600; font-size: 13px; }
+.reason-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+.reason-badge.contra { background: var(--danger-soft); color: var(--danger-text); }
+.reason-badge.equip { background: var(--accent-soft); color: var(--ink-on-light); }
+.filtered-detail { font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+
+.prov-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 2px 0;
+  display: flex; gap: 14px; flex-wrap: wrap;
+  font-family: var(--font-mono);
+}
+.prov-meta span { display: flex; align-items: center; gap: 5px; }
+.prov-meta svg { width: 12px; height: 12px; opacity: 0.6; }
+
+.empty-state { font-size: 13px; color: var(--text-muted); font-style: italic; padding: 8px 0; }
+.section-title-lg {
+  font-size: 13px; font-weight: 700; letter-spacing: -0.01em;
+  margin: 18px 0 8px;
+  display: flex; align-items: center; gap: 7px;
+}
+.section-title-lg svg { width: 15px; height: 15px; }
+
+/* ── Right rail: copilot ───────────────────────────────────────────────────── */
+.copilot-sublabel { font-size: 11px; color: var(--text-muted); line-height: 1.45; margin: -2px 0 12px; }
+.copilot-input-area { display: flex; gap: 8px; margin-bottom: 12px; }
+.copilot-input {
+  flex: 1; min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 10px 12px;
+  font-size: 13px;
+  background: var(--surface);
+  color: var(--text);
+  min-height: 44px;
+}
+.copilot-input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+.copilot-send {
+  background: var(--ink);
+  color: var(--text-on-dark);
+  border: 0;
+  border-radius: var(--r-sm);
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+  min-height: 44px;
+  transition: background 150ms ease;
+}
+.copilot-send:hover { background: #1a1f1c; }
+.copilot-send:disabled { opacity: 0.5; cursor: wait; }
+
+#copilot-output { margin-top: 4px; }
+.copilot-msg {
+  padding: 12px 13px;
+  border-radius: var(--r-card);
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  animation: fadeUp 150ms ease both;
+}
+.copilot-msg .msg-block {
+  padding: 7px 0; margin-top: 7px;
+  border-top: 1px solid var(--border);
+}
+.copilot-msg .msg-block-label {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--text-muted); font-weight: 700;
+}
+.copilot-msg .msg-grounded {
+  font-size: 11px; color: var(--text-muted);
+  margin-top: 8px; padding-top: 8px;
+  border-top: 1px solid var(--border);
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.grounded-badge {
+  font-size: 10px; font-weight: 700;
+  padding: 3px 8px; border-radius: var(--r-pill);
+  background: var(--accent-soft); color: var(--ink-on-light);
+  font-family: var(--font-mono);
+}
+.grounded-badge.thin-badge { background: var(--warn-soft); color: var(--warn-text); }
+
+/* Suggested follow-ups */
+.follow-ups { display: flex; flex-direction: column; gap: 6px; }
+.follow-btn {
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 9px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  min-height: 40px;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.follow-btn:hover { border-color: var(--ink); background: var(--surface-2); }
+
+/* Graph reasoning mini-evidence cards (collapsible) */
+.reasoning-toggle {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 11px 13px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  margin-top: 8px;
+  min-height: 44px;
+  transition: border-color 120ms ease;
+}
+.reasoning-toggle:hover { border-color: var(--ink); }
+.reasoning-toggle svg { width: 14px; height: 14px; transition: transform 150ms ease; }
+.reasoning-toggle.open svg { transform: rotate(180deg); }
+.reasoning-panel { display: none; margin-top: 6px; }
+.reasoning-panel.open { display: block; animation: fadeUp 120ms ease both; }
+.evidence-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 11px 12px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.evidence-card .ev-label {
+  font-weight: 700; font-size: 10px;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--text-muted); margin-bottom: 5px;
+  font-family: var(--font-mono);
+}
+.evidence-card .ev-num { color: var(--ink-on-light); font-weight: 700; }
+.reasoning-note { font-size: 12px; line-height: 1.6; color: var(--text-muted); padding: 4px 2px; }
+.reasoning-note b { color: var(--text); font-weight: 700; }
+
+/* ── Bottom analytics: small multiples ─────────────────────────────────────── */
+.charts-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.charts-head .eyebrow { margin: 0; }
+.charts-head .sub { font-size: 12px; color: var(--text-muted); }
+.charts-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.chart-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  padding: 14px;
+  min-width: 0;
+}
+.chart-title {
+  font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--text-muted); margin-bottom: 4px;
+}
+.chart-latest {
+  font-size: 18px; font-weight: 800; letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  margin-bottom: 8px;
+}
+.chart-latest span { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.chart-area { height: 96px; position: relative; min-width: 0; }
+.chart-area canvas { width: 100% !important; height: 100% !important; }
+
+/* ── Track selector (v1.2) — one decision: accept the recommended band or pick ─
+   another. Calm row of three; lime accent ONLY on the selected card. ─────────── */
+.track-selector { margin: 4px 0 18px; }
+.track-head {
+  display: flex; align-items: baseline; gap: 10px;
+  margin-bottom: 10px; flex-wrap: wrap;
+}
+.track-head .eyebrow { margin: 0; }
+.track-head .track-sub { font-size: 12px; color: var(--text-muted); }
+.track-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.track-card {
+  position: relative;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  padding: 13px 14px;
+  color: var(--text);
+  transition: border-color 140ms ease, background 140ms ease, transform 100ms ease;
+  min-height: 92px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.track-card:hover { border-color: var(--ink); transform: translateY(-1px); }
+.track-card.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.track-card .tc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.track-card .tc-label {
+  font-family: var(--font-display);
+  font-size: 14px; font-weight: 800; letter-spacing: -0.01em;
+}
+.track-card .tc-rpe {
+  font-family: var(--font-mono);
+  font-size: 11px; font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  padding: 2px 8px; white-space: nowrap;
+}
+.track-card.selected .tc-rpe { color: var(--ink-on-light); background: var(--surface); border-color: var(--accent); }
+.track-card .tc-intent { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+.track-card .tc-rec {
+  font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--ink-on-light);
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.track-card .tc-rec svg { width: 11px; height: 11px; }
+/* The grounded recommendation note under the row (only the recommended track's reason). */
+.track-reason {
+  margin-top: 10px;
+  padding: 9px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  font-size: 12px; line-height: 1.45; color: var(--text);
+}
+.track-reason b { font-weight: 700; }
+
+/* ── Exercise mini-graph (v1.2) — small LOCAL relationship view in the right rail.
+   Inline SVG, static radial layout, NO graph library. ──────────────────────── */
+#exercise-graph-card { display: none; }
+.exg-name {
+  font-size: 13px; font-weight: 700; letter-spacing: -0.01em;
+  margin: 2px 0 2px;
+}
+.exg-sub { font-size: 11px; color: var(--text-muted); line-height: 1.4; margin-bottom: 8px; }
+.exg-stage { width: 100%; display: block; background: var(--ink); border-radius: var(--r-sm); }
+.exg-edge { stroke: var(--border-dark); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.exg-edge-label {
+  font: 600 8px/1 var(--font-mono);
+  fill: var(--text-on-dark-muted);
+  letter-spacing: 0.04em;
+}
+.exg-pill { fill: rgba(255,255,255,0.08); stroke: var(--border-dark); stroke-width: 1; }
+.exg-pill-label { font: 600 9px/1 var(--font-sans); fill: var(--text-on-dark); }
+.exg-pill-type { font: 600 7px/1 var(--font-mono); fill: var(--text-on-dark-muted); letter-spacing: 0.06em; }
+/* Selected exercise node — the one lime highlight. */
+.exg-node-sel .exg-pill { fill: var(--accent); stroke: var(--accent); }
+.exg-node-sel .exg-pill-label { fill: var(--ink); font-weight: 800; }
+.exg-node-sel .exg-pill-type { fill: var(--ink); opacity: 0.7; }
+/* Contraindicated node — faded + struck, never lime. */
+.exg-node-contra .exg-pill { fill: var(--surface); stroke: var(--danger-text); opacity: 0.55; }
+.exg-node-contra .exg-pill-label { fill: var(--danger-text); text-decoration: line-through; opacity: 0.85; }
+.exg-node-contra .exg-pill-type { fill: var(--danger-text); opacity: 0.7; }
+.exg-legend {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-top: 9px; font: 10px/1 var(--font-mono); color: var(--text-muted);
+}
+.exg-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.exg-legend .sw { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+.exg-legend .sw.sel { background: var(--accent); }
+.exg-legend .sw.contra { background: var(--danger-soft); border: 1px solid var(--danger-text); }
+.ex-row { cursor: pointer; }
+.ex-row.ex-active { background: var(--surface-2); }
+
+/* ── Error / utility ───────────────────────────────────────────────────────── */
+.error-msg {
+  background: var(--danger-soft);
+  border: 1px solid rgba(179,38,30,0.22);
+  border-radius: var(--r-sm);
+  padding: 11px 14px;
+  font-size: 13px;
+  color: var(--danger-text);
+}
+
+.left-rail::-webkit-scrollbar, .right-rail::-webkit-scrollbar { width: 4px; }
+.left-rail::-webkit-scrollbar-thumb, .right-rail::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* ── Stacked mobile (no graph canvas dependence) ───────────────────────────── */
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: 1fr; grid-template-rows: auto; }
+  .left-rail, .right-rail {
+    position: static; max-height: none;
+    border: 0; border-bottom: 1px solid var(--border);
+  }
+  .topbar-status { display: none; }
+  .bottom-strip { grid-column: 1; }
+  .charts-row { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .topbar { padding: 0 12px; gap: 10px; }
+  /* Nav fits any phone width: logo + CTA keep size, member name truncates */
+  .topbar-logo { font-size: 16px; flex-shrink: 0; }
+  .member-switcher { flex: 1 1 auto; min-width: 0; }
+  .topbar-member-chip { width: 100%; min-width: 0; }
+  #switcher-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-cta { margin-left: 0; padding: 10px 14px; font-size: 12px; flex-shrink: 0; }
+  /* Member dropdown spans the viewport instead of running off-screen */
+  .switcher-panel { position: fixed; top: 64px; left: 12px; right: 12px; min-width: 0; }
+  .disclaimer { padding: 9px 14px; font-size: 11px; }
+  .center-col, .left-rail, .right-rail, .bottom-strip { padding: 14px; }
+  .gen-controls { flex-direction: column; align-items: stretch; }
+  .gen-btn { margin-left: 0; width: 100%; }
+  .workout-header { flex-direction: column; align-items: flex-start; }
+}
+/* ── Muscle-load card · anatomical map on a dark inset (brand lime ramp + amber flag) ── */
+#muscle-card .mm-stage { background: var(--ink); border-radius: var(--r-sm); padding: 12px 10px 10px; margin-top: 4px; }
+.mm-figs { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.mm-fig { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.mm-fig svg { width: 100%; max-width: 168px; height: auto; display: block; }  /* stacked = ~2x larger */
+.mm-cap { font: 600 9px/1 ui-monospace, Menlo, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--text-on-dark-muted); }
+.mm-body { fill: #3a423f; }
+.mm-body path { stroke: #2a302b; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.mm-hi { fill: #65D92B; } .mm-md { fill: #4d8a2f; } .mm-lo { fill: #41513a; }
+.mm-marker { fill: #F5A623; } .mm-halo { fill: rgba(245,166,35,.2); }
+.mm-legend { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 9px; font: 9px/1 ui-monospace, Menlo, monospace; color: var(--text-on-dark-muted); }
+.mm-legend .mm-sw { width: 10px; height: 10px; border-radius: 2px; }
+.mm-legend .mm-sw.lo { background: #41513a; } .mm-legend .mm-sw.md { background: #4d8a2f; } .mm-legend .mm-sw.hi { background: #65D92B; }
+.mm-flag { margin-top: 9px; display: inline-block; font: 600 10px/1.4 ui-monospace, Menlo, monospace; color: #F5A623; border: 1px solid rgba(245,166,35,.45); border-radius: 999px; padding: 3px 9px; }
+</style>
+</head>
+<body>
+
+<!-- Coaching disclaimer -->
+<div class="disclaimer disclaimer-banner" role="note">
+  <strong>Coaching tool — not clinical care.</strong>
+  This is a coaching tool, not clinical decision support — no diagnosis, no treatment.
+  Exercise programming for coaches only. Seed data is synthetic. See docs/PRODUCT_BOUNDARY.md.
+</div>
+
+<!-- ── Top bar ──────────────────────────────────────────────────────────────── -->
+<header class="topbar" id="topbar">
+  <div class="topbar-logo">future<span>·</span>coaching</div>
+  <div class="member-switcher" id="member-switcher">
+    <button class="topbar-member-chip" id="switcher-trigger" type="button"
+            aria-haspopup="listbox" aria-expanded="false">
+      <span class="avatar" id="switcher-avatar">JR</span>
+      <span id="switcher-name">Jordan Rivera</span>
+      <svg class="switcher-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="switcher-panel" id="switcher-panel" role="listbox" aria-label="Switch member"></div>
+  </div>
+  <div class="topbar-status" id="topbar-status">
+    <div class="status-chip due" id="status-workout"><span class="dot"></span> Workout due</div>
+    <div class="status-chip down" id="status-adherence"><span class="dot"></span> Adherence down</div>
+    <div class="status-chip stable" id="status-sleep"><span class="dot"></span> Sleep stable</div>
+  </div>
+  <button class="topbar-cta" id="topbar-gen-btn">Generate workout</button>
+</header>
+
+<div class="conn-error" id="conn-error" role="alert" style="display:none;"></div>
+
+<!-- ── 3-zone dashboard grid ────────────────────────────────────────────────── -->
+<div class="layout">
+
+  <!-- ── ZONE 1 · Left rail — member context ─────────────────────────────── -->
+  <aside class="left-rail">
+    <div class="card" id="member-snapshot">
+      <div class="member-name" id="snapshot-name">Jordan Rivera</div>
+      <div class="member-meta" id="snapshot-meta">41 · Member since Sep 2024</div>
+      <div class="member-tags" id="snapshot-tags">
+        <span class="tag goal">Lower-body strength</span>
+        <span class="tag goal">Pain-free squatting</span>
+        <span class="tag injury">Left knee — recovering</span>
+      </div>
+      <div class="member-stat-row">
+        <span class="stat-label">Adherence (this week)</span>
+        <span class="stat-value declining" id="adherence-value">50%</span>
+      </div>
+      <div class="member-stat-row">
+        <span class="stat-label">Equipment</span>
+        <span class="stat-value" id="snapshot-equipment">DB · KB · Bench · Band</span>
+      </div>
+      <div class="member-stat-row">
+        <span class="stat-label">Session preference</span>
+        <span class="stat-value" id="snapshot-pref">50 min · 4×/week</span>
+      </div>
+      <div class="member-stat-row">
+        <span class="stat-label">Avg sleep (7 nights)</span>
+        <span class="stat-value" id="sleep-value">6.3 hrs</span>
+      </div>
+      <div class="today-line" id="snapshot-today">
+        <b>Today:</b> workout due. Lead with a pain-free knee win, then check the adherence dip.
+      </div>
+    </div>
+
+    <div class="card" id="muscle-card">
+      <div class="card-title">Muscle load · this week</div>
+      <div class="mm-stage">
+        <div class="mm-figs">
+          <figure class="mm-fig"><div id="mm-front"></div><figcaption class="mm-cap">Front</figcaption></figure>
+          <figure class="mm-fig"><div id="mm-back"></div><figcaption class="mm-cap">Back</figcaption></figure>
+        </div>
+        <div class="mm-legend"><span>Less</span><i class="mm-sw lo"></i><i class="mm-sw md"></i><i class="mm-sw hi"></i><span>more worked</span></div>
+        <div class="mm-flag" id="mm-injury">&#9679; Left knee · recovering</div>
+      </div>
+    </div>
+
+    <div class="card" id="morning-brief-card">
+      <div class="card-title" id="morning-brief-title">Morning brief</div>
+      <div id="morning-brief-tasks">
+        <div class="brief-task">
+          <span class="brief-dot celebrate"></span>
+          <div>Congratulate Jordan on yesterday's lower-body session — her first pain-free squat work since the knee flare-up.</div>
+        </div>
+        <div class="brief-task">
+          <span class="brief-dot risk"></span>
+          <div>Check churn risk: adherence slid 100% → 50% over the last two weeks.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Quick prompts</div>
+      <div class="quick-prompts">
+        <button class="qp-btn" type="button" data-prompt-id="morning_brief">Show me the brief</button>
+        <button class="qp-btn" type="button" data-prompt-id="adherence_trend">What changed since last week?</button>
+        <button class="qp-btn" type="button" data-prompt-id="sleep_recovery">Sleep this week</button>
+        <button class="qp-btn" type="button" data-prompt-id="injury">What's contraindicated?</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Assigned coach</div>
+      <div class="coach-card">
+        <div class="coach-avatar">SC</div>
+        <div>
+          <div class="coach-name">Sam Chen</div>
+          <div class="coach-role">1:1 Coaching · coach_01J8F3KH2NP8R0VWXY3Z4Q</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── ZONE 2 · Center — workout generator + plan ──────────────────────── -->
+  <main class="center-col">
+    <div class="gen-card" id="gen-card">
+      <div class="eyebrow">Workout generator</div>
+      <h1 id="gen-heading">Build Jordan a session</h1>
+      <form id="form" autocomplete="off">
+        <textarea
+          id="ask"
+          rows="2"
+          placeholder="Describe the session this member needs"
+        ></textarea>
+        <div class="equip-selector" id="equip-selector">
+          <div class="equip-label">
+            Available equipment
+            <span class="equip-hint">uncheck to limit gear for this session</span>
+          </div>
+          <div class="equip-chips" id="equip-chips"></div>
+        </div>
+        <div class="gen-controls">
+          <label>
+            Duration (min)
+            <input type="number" id="timeWindowMin" min="5" max="120" step="5" value="50" />
+          </label>
+          <label class="member-code">Member: <span id="member-code-value">mbr_01J8F3K9QZ7R6T2VNB4WXYH5C</span></label>
+          <input type="hidden" id="gen-member" value="mbr_01J8F3K9QZ7R6T2VNB4WXYH5C" />
+          <button type="submit" class="gen-btn" id="gen-go">Build workout plan</button>
+        </div>
+      </form>
+    </div>
+
+    <section id="workout-output"></section>
+  </main>
+
+  <!-- ── ZONE 3 · Right rail — Coach AI copilot ──────────────────────────── -->
+  <aside class="right-rail">
+    <div class="card">
+      <div class="card-title">Coach copilot</div>
+      <div class="copilot-sublabel"><span id="copilot-sublabel-name">Grounded in Jordan's member graph</span> — coaching context only, not diagnosis.</div>
+      <div class="copilot-input-area">
+        <input
+          type="text"
+          class="copilot-input"
+          id="copilot-ask"
+          placeholder="Ask about Jordan's context…"
+        />
+        <button class="copilot-send" id="copilot-send-btn">Ask</button>
+      </div>
+      <div id="copilot-output"></div>
+    </div>
+
+    <div class="card" id="suggested-followups-card" style="display:none;">
+      <div class="card-title">Suggested follow-ups</div>
+      <div class="follow-ups" id="suggested-followups"></div>
+    </div>
+
+    <div class="card" id="evidence-container" style="display:none;">
+      <div class="card-title">Graph reasoning</div>
+      <button class="reasoning-toggle" id="reasoning-toggle" type="button">
+        Evidence cards
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="reasoning-panel" id="reasoning-panel">
+        <div id="evidence-cards"></div>
+        <div class="reasoning-note" id="reasoning-note"></div>
+      </div>
+    </div>
+
+    <!-- Exercise mini-graph — local node/edge view for the clicked plan row (v1.2) -->
+    <div class="card" id="exercise-graph-card">
+      <div class="card-title">Graph reasoning · exercise</div>
+      <div class="exg-name" id="exg-name"></div>
+      <div class="exg-sub" id="exg-sub">Local relationships — click a plan row to walk a different exercise.</div>
+      <div id="exg-stage-wrap"></div>
+      <div class="exg-legend">
+        <span><i class="sw sel"></i> selected</span>
+        <span><i class="sw contra"></i> contraindicated</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Bottom analytics strip — small multiples ────────────────────────── -->
+  <div class="bottom-strip" id="charts-strip">
+    <div class="charts-head">
+      <div class="eyebrow">Member trends</div>
+      <div class="sub">Walked from the member graph — last 4 weeks · 7 nights</div>
+    </div>
+    <div class="charts-row" id="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">Adherence</div>
+        <div class="chart-latest" id="adherence-latest">—</div>
+        <div class="chart-area"><canvas id="chart-adherence" role="img" aria-label="Weekly adherence percentage trend"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Sleep · last 7 nights</div>
+        <div class="chart-latest" id="sleep-latest">—</div>
+        <div class="chart-area"><canvas id="chart-sleep" role="img" aria-label="Sleep hours per night, last seven nights"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Sessions completed</div>
+        <div class="chart-latest" id="engagement-latest">—</div>
+        <div class="chart-area"><canvas id="chart-engagement" role="img" aria-label="Completed sessions per week"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="assets/muscle-map.js"></script>
+<script>
+"use strict";
+
+/* ── Tiny DOM helper ────────────────────────────────────────────────────────── */
+function el(tag, attrs, children) {
+  attrs = attrs || {};
+  children = children || [];
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k === "html") node.innerHTML = v;
+    else node.setAttribute(k, v);
+  }
+  for (const c of [].concat(children)) {
+    if (c == null) continue;
+    node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  }
+  return node;
+}
+const $ = (id) => document.getElementById(id);
+
+const ICONS = {
+  shield: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  swap: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>',
+  graph: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="6" r="3"/><circle cx="19" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M7.5 8l3 7.5M16.5 8l-3 7.5"/></svg>',
+  check: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>',
+  info: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg>',
+  chev: '<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>',
+};
+
+/* ── Active-member state (a member switch is a context switch) ───────────────── */
+const DEFAULT_MEMBER_ID = $("gen-member").value.trim();  // Jordan — oracle seed.
+const STATE = {
+  memberId: DEFAULT_MEMBER_ID,
+  roster: [],          // [{memberId,name,injurySummary,equipmentCount, …snapshot}]
+  active: null,        // the active roster entry (snapshot fields)
+  recommendation: null,// the last /recommend response (carries tracks[] + mirror)
+  trackId: null,       // the selected track id (defaults to recommended=true)
+};
+function activeMember() { return STATE.active; }
+
+/* Short, REAL injury-region badge for filtered-out rows — derived from THIS
+   member's actual condition (never a hardcoded joint). */
+function reasonBadge() {
+  const inj = (STATE.active && STATE.active.injuries) || [];
+  const region = inj[0] && inj[0].region;
+  return region ? region + " — contraindicated" : "contraindicated";
+}
+function safetyClosureLabel() {
+  const inj = (STATE.active && STATE.active.injuries) || [];
+  const region = inj[0] && inj[0].region;
+  return region ? region + " safety closure" : "safety closure";
+}
+
+/* ── Breadcrumb: linked pill-nodes with arrows (NOT a node-link canvas) ─────── */
+function nodeLabel(n) {
+  const p = (n && n.props) || {};
+  const friendly = p.name || p.label || p.text || p.title || p.level || p.week_of || p.date;
+  if (friendly) return friendly;
+  // No display prop — fall back to the id, but never show a raw internal key like
+  // "sleep_mbr_01J8F3K9…" (a ULID that overflows). Keep the semantic prefix only.
+  let id = String((n && n.id) || "");
+  id = id.replace(/_[0-9a-z-]{16,}$/i, "")                  // drop trailing ULID / uuid
+         .replace(/_(?:mbr|coach|inj|med|drugclass)$/i, ""); // drop internal entity tag
+  id = id.replace(/[-_]+/g, " ").trim();
+  if (id.length > 24) id = id.slice(0, 22) + "…";
+  return id ? id.replace(/\b\w/g, c => c.toUpperCase()) : String((n && n.id) || "");
+}
+
+/* ── Graph reasoning: grouped-by-signal table + on-demand citation ──────────────
+   Humanized relationships only (NO raw edge types / ontology ids — design system).
+   Each MemberEdgeType maps to a [signal group, plain-language verb]. */
+const GR_EDGE = {
+  TAKES_MEDICATION: ["Context", "on medication"], HAS_CONDITION: ["Context", "has condition"],
+  HAS_GOAL: ["Context", "goal"], HAS_PREFERENCE: ["Context", "prefers"],
+  OWNS_EQUIPMENT: ["Context", "owns"], ALIGNED_TO: ["Context", "aligned to"],
+  COMPLETED: ["Progress", "completed"], HAS_ADHERENCE_POINT: ["Progress", "adherence"],
+  HAS_CHURN_SIGNAL: ["Progress", "churn signal"], HAS_SLEEP_SUMMARY: ["Progress", "sleep"],
+  HAS_LAB_RESULT: ["Context", "lab result"], HAS_BIOMARKER: ["Context", "biomarker"],
+  REQUIRES: ["Context", "needs"],
+  CONTRAINDICATES: ["Safety", "rules out"], SENSITIZES: ["Safety", "protects"],
+  USES_PATTERN: ["Safety", "uses pattern"], STRESSES: ["Safety", "loads"],
+  AFFECTS_REGION: ["Safety", "affects"], BILATERAL_PAIR: ["Safety", "paired with"],
+  PART_OF: ["Safety", "part of"], TARGETS: ["Safety", "works"],
+};
+const GR_ORDER = ["Context", "Progress", "Safety"];
+function grMeta(type) {
+  const m = GR_EDGE[type];
+  // Unmapped types fall back to a NEUTRAL verb — never echo a raw edge predicate
+  // to the user (design-system ban on raw ontology ids in the main view).
+  return m ? { group: m[0], verb: m[1] } : { group: "Context", verb: "related to" };
+}
+
+function renderGraphReasoning(paths, cap) {
+  cap = cap || 8;
+  const groups = {};
+  (paths || []).forEach(p => {
+    const byId = {};
+    (p.nodes || []).forEach(n => { if (n && n.id) byId[n.id] = n; });
+    (p.edges || []).forEach(e => {
+      // Resolve each hop by the edge's OWN endpoints, never by position. A
+      // substitution path's REQUIRES points at an unavailable-equipment node that
+      // is NOT in the path, so positional pairing would assert a relationship that
+      // does not exist — skip any hop we can't label from real nodes.
+      const fromN = byId[e.from], toN = byId[e.to];
+      if (!fromN || !toN) return;
+      const m = grMeta(e.type);
+      (groups[m.group] = groups[m.group] || []).push({
+        from: nodeLabel(fromN), verb: m.verb, to: nodeLabel(toN),
+      });
+    });
+  });
+  const wrap = el("div", { class: "graph-reasoning" });
+  const names = Object.keys(groups).sort((a, b) => GR_ORDER.indexOf(a) - GR_ORDER.indexOf(b));
+  names.forEach(name => {
+    const rows = groups[name];
+    const g = el("div", { class: "gr-group" });
+    const head = el("div", { class: "gr-group-head" });
+    head.appendChild(document.createTextNode(name + " "));
+    head.appendChild(el("span", { class: "gr-count", text: String(rows.length) }));
+    g.appendChild(head);
+    rows.forEach((r, i) => {
+      const row = el("div", { class: "gr-row" + (i >= cap ? " gr-extra" : "") });
+      row.appendChild(el("span", { class: "gr-from", text: r.from }));
+      row.appendChild(el("span", { class: "gr-verb", text: r.verb }));
+      row.appendChild(el("span", { class: "gr-to", text: r.to }));
+      g.appendChild(row);
+    });
+    if (rows.length > cap) {
+      const more = el("button", { class: "gr-more", type: "button",
+        text: "+" + (rows.length - cap) + " more" });
+      more.addEventListener("click", () => {
+        const open = g.classList.toggle("gr-open");
+        more.textContent = open ? "Show fewer" : "+" + (rows.length - cap) + " more";
+      });
+      g.appendChild(more);
+    }
+    wrap.appendChild(g);
+  });
+  if (!names.length) wrap.appendChild(el("div", { class: "gr-group", text: "No graph trace available." }));
+  return wrap;
+}
+
+/* A collapsed citation link that reveals the grouped table on demand — used
+   wherever a graph trace is referenced, so provenance is available but never
+   obstructs the workflow. */
+function graphCitation(paths, label) {
+  if (!paths || !paths.length) return null;
+  const n = paths.reduce((s, p) => s + ((p.edges || []).length || 0), 0) || paths.length;
+  const wrap = el("div", { class: "gr-cite-wrap" });
+  const btn = el("button", {
+    class: "gr-cite", type: "button",
+    html: ICONS.graph + " " + (label || "Graph reasoning") +
+      ' <span class="pip">' + n + "</span>" + ICONS.chev,
+  });
+  const panel = el("div", { class: "gr-panel" });
+  panel.appendChild(renderGraphReasoning(paths));
+  btn.addEventListener("click", () => {
+    btn.classList.toggle("open");
+    panel.classList.toggle("open");
+  });
+  wrap.appendChild(btn);
+  wrap.appendChild(panel);
+  return wrap;
+}
+
+function buildBreadcrumb(graphPath, highlightId, filteredId) {
+  if (!graphPath) return null;
+  const nodes = graphPath.nodes || [];
+  const container = el("div", { class: "graph-path" });
+  if (nodes.length === 0) {
+    container.appendChild(el("span", { class: "path-node", text: graphPath.summary || "" }));
+    return container;
+  }
+  nodes.forEach((n, i) => {
+    let cls = "path-node";
+    if (n.id === highlightId) cls += " highlight";
+    if (n.id === filteredId) cls += " filtered";
+    container.appendChild(el("span", { class: cls, text: nodeLabel(n) }));
+    if (i < nodes.length - 1) container.appendChild(el("span", { class: "path-arrow", text: "→" }));
+  });
+  return container;
+}
+
+/* ── Match the explanation claims that back one exercise ────────────────────── */
+function claimsForExercise(claims, ex) {
+  const name = (ex.name || "").toLowerCase();
+  return (claims || []).filter(c =>
+    (c.text && name && c.text.toLowerCase().includes(name)) ||
+    (c.supportedBy && (c.supportedBy.nodes || []).some(n => n.id === ex.exerciseId))
+  );
+}
+
+/* ── Provenance drawer: Selected · Graph path · Filtered out · Confidence ───── */
+function buildProvenanceDrawer(ex, claims, filteredOut, subs) {
+  const drawer = el("div", { class: "prov-drawer" });
+  const exClaims = claimsForExercise(claims, ex);
+
+  // 1. Selected because
+  const sel = el("div", { class: "prov-section" });
+  sel.appendChild(el("div", { class: "prov-section-title", html: ICONS.check + " Selected because" }));
+  if (exClaims.length) {
+    exClaims.forEach(c => sel.appendChild(el("div", { class: "prov-bullet", text: c.text })));
+  } else {
+    sel.appendChild(el("div", { class: "prov-bullet", text: (ex.name || "This exercise") + " survived the safety closure and is eligible with the member's owned equipment." }));
+  }
+  drawer.appendChild(sel);
+
+  // 2. Graph reasoning (grouped-by-signal; the drawer is already an on-demand reveal)
+  const pathClaims = exClaims.filter(c => c.supportedBy && (c.supportedBy.edges || []).length);
+  if (pathClaims.length) {
+    const gp = el("div", { class: "prov-section" });
+    gp.appendChild(el("div", { class: "prov-section-title", html: ICONS.graph + " Graph reasoning" }));
+    gp.appendChild(renderGraphReasoning(pathClaims.map(c => c.supportedBy)));
+    drawer.appendChild(gp);
+  }
+
+  // 3. Filtered out — per-member-REAL reason from /recommend filteredOut[].reason
+  //    (+ path.summary). Never a hardcoded joint: the badge names THIS member's
+  //    actual injured region; the detail shows the live closure reason.
+  const excl = (filteredOut || []).slice(0, 4);
+  if (excl.length) {
+    const fo = el("div", { class: "prov-section" });
+    fo.appendChild(el("div", { class: "prov-section-title", html: ICONS.shield + " Filtered out (" + filteredOut.length + " total)" }));
+    excl.forEach(f => {
+      const item = el("div", { class: "filtered-item" });
+      const name = excludedName(f);
+      const head = el("div", { class: "filtered-head" });
+      head.appendChild(el("span", { class: "filtered-name", text: name }));
+      head.appendChild(el("span", { class: "reason-badge contra", text: reasonBadge() }));
+      item.appendChild(head);
+      const detail = (f.reason && String(f.reason).trim())
+        || (f.path && f.path.summary)
+        || "Removed by the member's deterministic safety closure.";
+      item.appendChild(el("div", { class: "filtered-detail", text: stripNameEcho(detail, name) }));
+      // Same graph-citation notation as the inclusion claims: the closure path that
+      // removed this exercise, auditable on demand (not just the prose reason).
+      if (f.path && (f.path.edges || []).length) {
+        const cite = graphCitation([f.path], "Graph reasoning");
+        if (cite) item.appendChild(cite);
+      }
+      fo.appendChild(item);
+    });
+    drawer.appendChild(fo);
+  }
+
+  // 4. Confidence-source (muted)
+  const meta = el("div", { class: "prov-section muted" });
+  meta.appendChild(el("div", { class: "prov-section-title", html: ICONS.info + " Confidence · source" }));
+  const m = el("div", { class: "prov-meta" });
+  m.appendChild(el("span", { html: "Resolver: exact + fuzzy" }));
+  m.appendChild(el("span", { html: "Safety: strict closure" }));
+  m.appendChild(el("span", { html: "Context: injury · equipment · adherence" }));
+  meta.appendChild(m);
+  drawer.appendChild(meta);
+
+  return drawer;
+}
+
+/* The exercise name already heads the filtered-out row — drop a leading "'Name'"
+   echo from the reason/summary so it isn't displayed twice. */
+function stripNameEcho(detail, name) {
+  for (const pre of ["'" + name + "' ", '"' + name + '" ', name + " "]) {
+    if (detail.startsWith(pre)) { detail = detail.slice(pre.length); break; }
+  }
+  return detail ? detail.charAt(0).toUpperCase() + detail.slice(1) : detail;
+}
+
+function excludedName(f) {
+  const n = f.path && f.path.nodes && f.path.nodes[0];
+  return (n && n.props && (n.props.name || n.props.label)) || f.exerciseId || "(unknown)";
+}
+
+/* ── Substitution claims (graph-grounded, never fabricated) ─────────────────── */
+function substitutionClaims(claims) {
+  return (claims || []).filter(c =>
+    (((c.supportedBy && c.supportedBy.summary) || "") + " " + (c.text || ""))
+      .toLowerCase().includes("requires unavailable equipment")
+  );
+}
+
+/* ── Render workout plan ────────────────────────────────────────────────────── */
+/* One-line coaching intent per band (the brief's "one-line intent" on each card). */
+const TRACK_INTENT = {
+  deload: "Ease the load — recover, then re-load.",
+  standard: "Hold the current training load.",
+  progress: "Push load — add a set, shorten rest.",
+};
+
+/* The view the plan + provenance render from: the selected track when tracks[]
+   exist, else the top-level response (back-compat / degrade path). Safety's
+   removed set is identical across tracks, so filteredOut stays top-level. */
+function selectedView(resp) {
+  const tracks = resp.tracks || [];
+  if (!tracks.length) return resp;
+  return tracks.find(t => t.id === STATE.trackId) || tracks.find(t => t.recommended) || tracks[0];
+}
+
+/* ── Track selector — three band cards; lime accent ONLY on the selected one.
+   Selecting a track re-renders the plan (its workout) + provenance below; the
+   recommended track's grounded reason shows once, under the row. ────────────── */
+function buildTrackSelector(resp) {
+  const tracks = resp.tracks || [];
+  if (tracks.length < 2) return null;   // nothing to choose between
+  const wrap = el("div", { class: "track-selector" });
+  const head = el("div", { class: "track-head" });
+  head.appendChild(el("span", { class: "eyebrow", text: "Prescription track" }));
+  head.appendChild(el("span", { class: "track-sub", text: "Same safe pool — one decision: the band. Selected re-renders the plan below." }));
+  wrap.appendChild(head);
+
+  const cards = el("div", { class: "track-cards" });
+  tracks.forEach(t => {
+    const selected = t.id === STATE.trackId;
+    const card = el("button", {
+      class: "track-card" + (selected ? " selected" : ""),
+      type: "button", "aria-pressed": selected ? "true" : "false",
+    });
+    const top = el("div", { class: "tc-top" });
+    top.appendChild(el("span", { class: "tc-label", text: t.label || t.id }));
+    top.appendChild(el("span", { class: "tc-rpe", text: t.rpeTarget || "" }));
+    card.appendChild(top);
+    card.appendChild(el("div", { class: "tc-intent", text: TRACK_INTENT[t.id] || "" }));
+    if (t.recommended) {
+      card.appendChild(el("span", { class: "tc-rec", html: ICONS.check + " Recommended" }));
+    }
+    card.addEventListener("click", () => {
+      if (STATE.trackId === t.id) return;
+      STATE.trackId = t.id;
+      renderPlan(resp);                // re-render plan + provenance for the new band
+    });
+    cards.appendChild(card);
+  });
+  wrap.appendChild(cards);
+
+  // The grounded recommendation note (the recommended track's reason cites
+  // adherence/sleep/injury nodes). Shown once, under the row, regardless of
+  // which track is currently selected.
+  const rec = tracks.find(t => t.recommended);
+  if (rec && rec.recommendationReason) {
+    wrap.appendChild(el("div", { class: "track-reason",
+      html: "<b>" + (rec.label || "Recommended") + "</b> · " + escapeHtml(rec.recommendationReason) }));
+  }
+  return wrap;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+/* ── Exercise mini-graph (right rail) — inline SVG, static radial layout ───────
+   Selected exercise centered + lime; up to 5 neighbors around it as labelled
+   pills; contraindicated nodes faded/struck; edges thin lines with the relation
+   label. NO graph library, NO draggable canvas. Fetch fails → render nothing. */
+const EXG = { W: 340, H: 248, R: 86, PW: 92, PH: 30 };  // canvas, ring radius, pill size
+
+function clearExerciseGraph() {
+  const card = $("exercise-graph-card");
+  if (card) card.style.display = "none";
+  document.querySelectorAll(".ex-row.ex-active").forEach(r => r.classList.remove("ex-active"));
+}
+
+async function loadExerciseGraph(exerciseId, name, row) {
+  if (!exerciseId) return;
+  document.querySelectorAll(".ex-row.ex-active").forEach(r => r.classList.remove("ex-active"));
+  if (row) row.classList.add("ex-active");
+  try {
+    const res = await fetch("/exercise/" + encodeURIComponent(exerciseId)
+      + "/graph?memberId=" + encodeURIComponent(STATE.memberId));
+    if (!res.ok) throw new Error("graph " + res.status);
+    renderExerciseGraph(await res.json(), name);
+  } catch (err) {
+    // Fetch failed → show NOTHING (no fake graph), per the design constraint.
+    clearExerciseGraph();
+  }
+}
+
+/* Relationship label per edge type (humanized, no raw ontology ids). */
+function exgRel(type) {
+  return ({
+    USES_PATTERN: "uses pattern", STRESSES: "loads",
+    AFFECTS_REGION: "affects", REQUIRES: "requires",
+  })[type] || String(type || "").toLowerCase().replace(/_/g, " ");
+}
+
+function svgEl(tag, attrs) {
+  const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+  return n;
+}
+
+/* Truncate a label to fit a pill (the SVG has no auto-ellipsis). */
+function fit(text, max) {
+  text = String(text || "");
+  return text.length > max ? text.slice(0, max - 1) + "…" : text;
+}
+
+function renderExerciseGraph(graph, fallbackName) {
+  const nodes = (graph && graph.nodes) || [];
+  if (!nodes.length) { clearExerciseGraph(); return; }
+  const center = nodes[0];                       // exercise node is always first
+  const neighbors = nodes.slice(1, 6);           // 4-7 nodes total → cap neighbors at 5
+  const byId = {}; nodes.forEach(n => { byId[n.id] = n; });
+  const edges = ((graph && graph.edges) || []).filter(e => byId[e.from] && byId[e.to]);
+
+  const { W, H, R, PW, PH } = EXG;
+  const cx = W / 2, cy = H / 2;
+  const pos = { [center.id]: { x: cx, y: cy } };
+  // Static radial positions, evenly spaced, top-first.
+  neighbors.forEach((n, i) => {
+    const a = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(neighbors.length, 1);
+    pos[n.id] = { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) };
+  });
+
+  const svg = svgEl("svg", {
+    class: "exg-stage", viewBox: "0 0 " + W + " " + H,
+    role: "img", "aria-label": "Local relationship graph for " + (graph.name || fallbackName || "exercise"),
+  });
+
+  // Edges first (under the pills), thin lines with the relationship label.
+  edges.forEach(e => {
+    const a = pos[e.from], b = pos[e.to];
+    if (!a || !b) return;
+    svg.appendChild(svgEl("line", { class: "exg-edge", x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
+    const lbl = svgEl("text", {
+      class: "exg-edge-label", x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 3,
+      "text-anchor": "middle",
+    });
+    lbl.textContent = exgRel(e.type);
+    svg.appendChild(lbl);
+  });
+
+  // Nodes as labelled pills; selected = lime, contraindicated = faded/struck.
+  nodes.slice(0, 6).forEach(n => {
+    const p = pos[n.id];
+    if (!p) return;
+    const isCenter = n.id === center.id;
+    let cls = "exg-node";
+    if (isCenter) cls += " exg-node-sel";
+    if (n.contraindicated) cls += " exg-node-contra";
+    const g = svgEl("g", { class: cls });
+    g.appendChild(svgEl("rect", {
+      class: "exg-pill", x: p.x - PW / 2, y: p.y - PH / 2,
+      width: PW, height: PH, rx: PH / 2,
+    }));
+    const label = svgEl("text", {
+      class: "exg-pill-label", x: p.x, y: p.y - 1, "text-anchor": "middle",
+    });
+    label.textContent = fit(n.label, 16);
+    g.appendChild(label);
+    const type = svgEl("text", {
+      class: "exg-pill-type", x: p.x, y: p.y + 9, "text-anchor": "middle",
+    });
+    type.textContent = (n.contraindicated ? "✕ " : "") + String(n.type || "").toUpperCase();
+    g.appendChild(type);
+    svg.appendChild(g);
+  });
+
+  $("exg-name").textContent = graph.name || fallbackName || "Exercise";
+  const contraCount = nodes.filter(n => n.contraindicated).length;
+  $("exg-sub").textContent = neighbors.length + " linked node" + (neighbors.length === 1 ? "" : "s")
+    + (contraCount ? " · " + contraCount + " contraindicated for this member" : " · none contraindicated");
+  const stage = $("exg-stage-wrap");
+  stage.innerHTML = "";
+  stage.appendChild(svg);
+  $("exercise-graph-card").style.display = "";
+}
+
+/* Entry point: store the response, default the track to the recommended one,
+   render the selector, then the plan for that track. */
+function renderWorkout(resp) {
+  STATE.recommendation = resp;
+  const tracks = resp.tracks || [];
+  const rec = tracks.find(t => t.recommended) || tracks[0];
+  // Keep a still-valid selection across re-renders; default to recommended.
+  if (!tracks.some(t => t.id === STATE.trackId)) STATE.trackId = rec ? rec.id : null;
+  renderPlan(resp);
+}
+
+/* Re-render the plan body + provenance for the currently-selected track, and
+   refresh the track selector's highlighted card. Clears any open exercise graph
+   (it belongs to the prior plan). */
+function renderPlan(resp) {
+  const output = $("workout-output");
+  output.innerHTML = "";
+  clearExerciseGraph();
+
+  const view = selectedView(resp);
+  const safety = view.safety || {};
+  const removed = Array.isArray(safety.removedExerciseIds) ? safety.removedExerciseIds.length : 0;
+  const claims = view.explanation && view.explanation.claims ? view.explanation.claims : [];
+  const filteredOut = resp.filteredOut || [];   // shared across tracks (safety closure)
+  const subs = substitutionClaims(claims);
+
+  // Track selector (one decision: accept the default band or pick another).
+  const selector = buildTrackSelector(resp);
+  if (selector) output.appendChild(selector);
+
+  // Header
+  const header = el("div", { class: "workout-header" });
+  header.appendChild(el("div", { class: "workout-rec", text: resp.recommendation || "Session built." }));
+  const badges = el("div", { class: "safety-badges" });
+  badges.appendChild(el("span", { class: "sbadge " + (safety.passed ? "pass" : "warn"), text: safety.passed ? "Safety passed" : "Safety: review" }));
+  if (safety.thinContext) badges.appendChild(el("span", { class: "sbadge warn", text: "Thin context" }));
+  badges.appendChild(el("span", { class: "sbadge neutral", text: removed + " filtered" }));
+  header.appendChild(badges);
+  output.appendChild(header);
+
+  // Inline safety notice
+  if (removed > 0) {
+    const notice = el("div", { class: "safety-notice" });
+    notice.appendChild(el("span", { class: "si", html: ICONS.shield }));
+    notice.appendChild(el("div", { html: "<b>" + removed + " exercises removed</b> by the deterministic " + safetyClosureLabel() + " before anything was selected. Open any row's reason chip to walk the graph path." }));
+    output.appendChild(notice);
+  }
+
+  // Phases — from the SELECTED track's workout (mirrors top-level when no tracks).
+  (view.workout || []).forEach(block => {
+    const phase = block.phase || "main";
+    const phaseEl = el("div", { class: "phase-block" });
+    const head = el("div", { class: "phase-header" });
+    head.appendChild(el("span", { class: "phase-dot " + phase }));
+    head.appendChild(document.createTextNode(phase));
+    head.appendChild(el("span", { class: "phase-count", text: (block.exercises || []).length + " exercises" }));
+    phaseEl.appendChild(head);
+
+    (block.exercises || []).forEach(ex => {
+      const row = el("div", { class: "ex-row" });
+      const left = el("div");
+      left.appendChild(el("div", { class: "ex-name", text: ex.name || ex.exerciseId || "exercise" }));
+
+      const exClaims = claimsForExercise(claims, ex);
+      if (exClaims.length) {
+        left.appendChild(el("div", { class: "ex-rationale", text: exClaims[0].text }));
+      }
+
+      // target + equipment tags
+      const tags = el("div", { class: "ex-tags" });
+      const groups = (ex && ex.muscle_groups) || [];
+      groups.slice(0, 3).forEach(g => tags.appendChild(el("span", { class: "ex-tag", text: g })));
+      const isSub = subs.some(c => (c.text || "").includes(ex.name || " "));
+      if (isSub) tags.appendChild(el("span", { class: "ex-tag", text: "equipment-substituted" }));
+      if (tags.childNodes.length) left.appendChild(tags);
+
+      // Collapsible reason chip
+      const subCount = subs.filter(c => (c.text || "").includes(ex.name || " ")).length;
+      const chip = el("button", {
+        class: "prov-chip", type: "button",
+        html: ICONS.graph + " Why selected " +
+          '<span class="pip">· ' + (filteredOut.length ? "1 safety filter" : "0 safety filters") +
+          " · " + subCount + " substitution" + (subCount === 1 ? "" : "s") + " considered</span>" + ICONS.chev,
+      });
+      left.appendChild(chip);
+
+      const drawer = buildProvenanceDrawer(ex, claims, filteredOut, subs);
+      left.appendChild(drawer);
+      chip.addEventListener("click", () => { chip.classList.toggle("open"); drawer.classList.toggle("open"); });
+
+      row.appendChild(left);
+
+      const parts = [];
+      if (ex.sets != null) parts.push(ex.sets + " ×");
+      if (ex.reps != null) parts.push(ex.reps);
+      if (ex.rest != null) parts.push("· rest " + ex.rest);
+      row.appendChild(el("div", { class: "ex-scheme", text: parts.join(" ") }));
+
+      // Click the row (not its provenance chip) → walk THIS exercise's local graph.
+      row.dataset.exerciseId = ex.exerciseId || "";
+      row.addEventListener("click", (e) => {
+        if (e.target.closest(".prov-chip, .prov-drawer")) return;  // chip owns its own toggle
+        loadExerciseGraph(ex.exerciseId, ex.name, row);
+      });
+      phaseEl.appendChild(row);
+    });
+    output.appendChild(phaseEl);
+  });
+
+  // Equipment substitutions panel (graph-grounded breadcrumbs)
+  output.appendChild(buildSubstitutionsPanel(subs));
+
+  updateEvidenceCards(claims, filteredOut, subs);
+  output.classList.add("show");
+}
+
+function buildSubstitutionsPanel(subs) {
+  const wrap = el("div");
+  wrap.appendChild(el("div", { class: "section-title-lg", html: ICONS.swap + " Equipment substitutions" }));
+  if (!subs.length) {
+    wrap.appendChild(el("div", { class: "empty-state", text: "No substitution needed — every selected exercise is eligible with the member's owned equipment." }));
+    return wrap;
+  }
+  subs.forEach(c => {
+    const path = c.supportedBy || {};
+    const nodes = path.nodes || [];
+    const item = el("div", { class: "filtered-item" });
+    const head = el("div", { class: "filtered-head" });
+    const original = nodes[0] && nodes[0].props ? (nodes[0].props.name || nodes[0].props.label) : "Original";
+    const chosen = nodes[1] && nodes[1].props ? (nodes[1].props.name || nodes[1].props.label) : null;
+    head.appendChild(el("span", { class: "filtered-name", text: original }));
+    if (chosen) {
+      head.appendChild(el("span", { class: "path-arrow", text: "→" }));
+      head.appendChild(el("span", { class: "filtered-name", text: chosen }));
+    }
+    head.appendChild(el("span", { class: "reason-badge equip", text: "equipment swap" }));
+    item.appendChild(head);
+    if (path.summary) item.appendChild(el("div", { class: "filtered-detail", text: path.summary }));
+    // The graph trace is an on-demand citation here too — consistent with every
+    // other surface; the swap head + reason above stay inline.
+    const cite = graphCitation([path], "Graph reasoning");
+    if (cite) item.appendChild(cite);
+    wrap.appendChild(item);
+  });
+  return wrap;
+}
+
+/* ── Right-rail evidence mini-cards ─────────────────────────────────────────── */
+function updateEvidenceCards(claims, filteredOut, subs) {
+  const container = $("evidence-cards");
+  const wrapper = $("evidence-container");
+  container.innerHTML = "";
+
+  const add = (label, num, tail) => {
+    const card = el("div", { class: "evidence-card" });
+    card.appendChild(el("div", { class: "ev-label", text: label }));
+    const body = el("div");
+    body.appendChild(el("span", { class: "ev-num", text: String(num) }));
+    body.appendChild(document.createTextNode(" " + tail));
+    card.appendChild(body);
+    container.appendChild(card);
+  };
+
+  if (claims.length) add("Graph-backed claims", claims.length, "provenance claim(s) traced to walked edges");
+  if (filteredOut.length) add("Safety exclusions", filteredOut.length, "exercise(s) removed by the contraindication closure");
+  if (subs.length) add("Equipment substitutions", subs.length, "exercise(s) swapped down the regression ladder");
+
+  const claimPaths = (claims || []).map(c => c.supportedBy).filter(p => p && (p.edges || []).length);
+  const cite = graphCitation(claimPaths, "Graph reasoning");
+  if (cite) container.appendChild(cite);
+
+  if (claims.length || filteredOut.length) {
+    wrapper.style.display = "";
+    // Reveal the panel content too — the card alone (with a collapsed toggle)
+    // reads as "no graph view". The toggle still collapses it on click.
+    $("reasoning-toggle").classList.add("open");
+    $("reasoning-panel").classList.add("open");
+    $("reasoning-note").innerHTML =
+      "<b>Pipeline:</b> the graph walks Condition → CONTRAINDICATES → MovementPattern / SENSITIZES → Joint, " +
+      "then back through USES_PATTERN / STRESSES / AFFECTS_REGION to keep only safe exercises — " +
+      "unioned with BILATERAL_PAIR and PART_OF. " + claims.length + " claim(s), " + filteredOut.length + " exclusion(s).";
+  }
+}
+
+function renderWorkoutError(msg) {
+  const output = $("workout-output");
+  output.innerHTML = "";
+  output.appendChild(el("div", { class: "error-msg", text: msg }));
+  output.classList.add("show");
+}
+
+/* ── Workout form submission ────────────────────────────────────────────────── */
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("gen-go");
+  btn.disabled = true;
+  btn.textContent = "Building…";
+  const body = { memberId: STATE.memberId, ask: $("ask").value.trim() };
+  const tw = $("timeWindowMin").value;
+  if (tw) body.timeWindowMin = parseInt(tw, 10);
+  // Equipment override: the checked chips = the session's available set. Sent
+  // only when the coach has limited it (a subset of owned); the full set is the
+  // default and identical to no override, so we skip it to keep the seam clean.
+  const owned = (STATE.active && STATE.active.equipment) || [];
+  const checked = checkedEquipment();
+  if (owned.length && checked.length < owned.length) body.availableEquipment = checked;
+  try {
+    const res = await fetch("/recommend", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      renderWorkoutError("Request failed (" + res.status + "): " + txt.slice(0, 400));
+    } else {
+      renderWorkout(await res.json());
+    }
+  } catch (err) {
+    renderWorkoutError("Network error: " + (err && err.message ? err.message : err));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Build workout plan";
+  }
+});
+
+$("topbar-gen-btn").addEventListener("click", () => {
+  $("gen-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  setTimeout(() => $("ask").focus(), 300);
+});
+
+/* ── Copilot — server routes intent (no client-side keyword classifier) ─────── */
+const copilotOutput = $("copilot-output");
+
+function renderCopilotResponse(resp) {
+  const msgEl = el("div", { class: "copilot-msg" });
+  if (resp.answer) msgEl.appendChild(el("div", { text: resp.answer }));
+
+  (resp.brief && resp.brief.tasks ? resp.brief.tasks : []).forEach(t => {
+    const block = el("div", { class: "msg-block" });
+    block.appendChild(el("div", { class: "msg-block-label", text: t.type || "task" }));
+    block.appendChild(el("div", { text: t.text || "" }));
+    msgEl.appendChild(block);
+  });
+
+  if (resp.churn) {
+    const block = el("div", { class: "msg-block" });
+    block.appendChild(el("div", { class: "msg-block-label", text: "Churn risk" }));
+    block.appendChild(el("span", { class: "grounded-badge thin-badge", text: resp.churn.level || "—" }));
+    const reasons = resp.churn.reasons || [];
+    if (reasons.length) block.appendChild(el("div", { style: "margin-top:5px;color:var(--text-muted);", text: reasons[0] }));
+    msgEl.appendChild(block);
+  }
+
+  // Show the grounding ASSURANCE only — never trace or link the specific graph
+  // paths in the copilot answer (they stay in the brief / workout provenance).
+  const meta = el("div", { class: "msg-grounded" });
+  if (resp.thinContext) {
+    meta.appendChild(el("span", { class: "grounded-badge thin-badge", text: "Thin context" }));
+    meta.appendChild(document.createTextNode("Limited graph data — stated, not guessed."));
+  } else {
+    meta.appendChild(el("span", { class: "grounded-badge", text: "Grounded" }));
+  }
+  msgEl.appendChild(meta);
+  // Specific paths are an on-demand citation, never inline in the answer. Not gated
+  // on thinContext — a thin-but-grounded answer (e.g. GLP-1 member, no session yet)
+  // still has real paths; graphCitation returns null when there's genuinely nothing.
+  const cite = graphCitation(resp.groundedIn || [], "Graph reasoning");
+  if (cite) msgEl.appendChild(cite);
+  copilotOutput.appendChild(msgEl);
+  msgEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+  showFollowUps();
+}
+
+function showFollowUps() {
+  const card = $("suggested-followups-card");
+  const container = $("suggested-followups");
+  container.innerHTML = "";
+  const first = (STATE.active && STATE.active.name ? STATE.active.name : "the member").split(/\s+/)[0];
+  const suggestions = [
+    "What changed since last week?",
+    "How is " + first + "'s sleep affecting recovery readiness?",
+    "Show me the morning brief.",
+  ];
+  suggestions.forEach(s => {
+    const btn = el("button", { class: "follow-btn", type: "button", text: s });
+    btn.addEventListener("click", () => { $("copilot-ask").value = s; fireCopilot(s); });
+    container.appendChild(btn);
+  });
+  card.style.display = "";
+}
+
+/* Free-text chat + suggested follow-ups: server routes (quickPromptId:null). */
+async function fireCopilot(askText) {
+  const btn = $("copilot-send-btn");
+  btn.disabled = true;
+  try {
+    const res = await fetch("/copilot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memberId: STATE.memberId, ask: askText, quickPromptId: null }),
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      copilotOutput.appendChild(el("div", { class: "error-msg", text: "Failed (" + res.status + "): " + txt.slice(0, 300) }));
+    } else {
+      renderCopilotResponse(await res.json());
+    }
+  } catch (err) {
+    copilotOutput.appendChild(el("div", { class: "error-msg", text: "Network error: " + (err && err.message ? err.message : err) }));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* Quick-prompt BUTTONS send the real quickPromptId. */
+async function fireQuickPrompt(promptId) {
+  const res = await fetch("/copilot", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ memberId: STATE.memberId, quickPromptId: promptId, ask: "" }),
+  });
+  if (!res.ok) {
+    const txt = await res.text();
+    copilotOutput.appendChild(el("div", { class: "error-msg", text: "Failed (" + res.status + "): " + txt.slice(0, 300) }));
+  } else {
+    renderCopilotResponse(await res.json());
+  }
+}
+
+document.querySelectorAll(".qp-btn").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    const promptId = btn.getAttribute("data-prompt-id");
+    const buttons = document.querySelectorAll(".qp-btn");
+    buttons.forEach(b => b.disabled = true);
+    try { await fireQuickPrompt(promptId); }
+    catch (err) { copilotOutput.appendChild(el("div", { class: "error-msg", text: "Network error: " + (err && err.message ? err.message : err) })); }
+    finally { buttons.forEach(b => b.disabled = false); }
+  });
+});
+
+$("copilot-send-btn").addEventListener("click", () => {
+  const ask = $("copilot-ask").value.trim();
+  if (ask) fireCopilot(ask);
+});
+$("copilot-ask").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    const ask = $("copilot-ask").value.trim();
+    if (ask) fireCopilot(ask);
+  }
+});
+
+$("reasoning-toggle").addEventListener("click", () => {
+  $("reasoning-toggle").classList.toggle("open");
+  $("reasoning-panel").classList.toggle("open");
+});
+
+/* ── Small-multiple charts (monochrome ink + one lime accent) ───────────────── */
+const INK = "#E9ECEA", GRID = "rgba(255,255,255,0.10)", MUTED = "#B6B7B8", LIME = "#65D92B";
+
+function chartCtx(canvasId) {
+  const canvas = $(canvasId);
+  if (!canvas) return null;
+  const ctx = canvas.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w: rect.width, h: rect.height };
+}
+
+function gridlines(ctx, pad, w, h) {
+  ctx.strokeStyle = GRID;
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i <= 3; i++) {
+    const y = pad.t + ((h - pad.t - pad.b) / 3) * i;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+  }
+}
+
+function axisLabels(ctx, labels, pad, w, h, xs) {
+  ctx.fillStyle = MUTED;
+  ctx.font = "10px Inter, sans-serif";
+  ctx.textAlign = "center";
+  labels.forEach((l, i) => ctx.fillText(l, xs(i), h - 5));
+}
+
+function drawLineChart(canvasId, labels, values) {
+  const c = chartCtx(canvasId); if (!c || !values.length) return;
+  const { ctx, w, h } = c;
+  const pad = { t: 8, r: 8, b: 20, l: 26 };
+  const cw = w - pad.l - pad.r, ch = h - pad.t - pad.b;
+  const max = Math.max(...values) * 1.08, min = Math.min(...values, 0);
+  const range = max - min || 1;
+  const xs = i => pad.l + (values.length === 1 ? cw / 2 : (i / (values.length - 1)) * cw);
+  const ys = v => pad.t + ch - ((v - min) / range) * ch;
+  gridlines(ctx, pad, w, h);
+  ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.lineCap = "round";
+  ctx.beginPath();
+  values.forEach((v, i) => i === 0 ? ctx.moveTo(xs(i), ys(v)) : ctx.lineTo(xs(i), ys(v)));
+  ctx.stroke();
+  values.forEach((v, i) => {
+    const last = i === values.length - 1;
+    ctx.fillStyle = last ? LIME : INK;
+    ctx.beginPath(); ctx.arc(xs(i), ys(v), last ? 4 : 2.5, 0, Math.PI * 2); ctx.fill();
+  });
+  axisLabels(ctx, labels, pad, w, h, xs);
+}
+
+function drawBarChart(canvasId, labels, values) {
+  const c = chartCtx(canvasId); if (!c || !values.length) return;
+  const { ctx, w, h } = c;
+  const pad = { t: 8, r: 8, b: 20, l: 26 };
+  const cw = w - pad.l - pad.r, ch = h - pad.t - pad.b;
+  const max = Math.max(...values) * 1.12 || 1;
+  gridlines(ctx, pad, w, h);
+  const gap = cw / values.length;
+  const barW = Math.min(gap * 0.58, 26);
+  values.forEach((v, i) => {
+    const bh = (v / max) * ch;
+    const x = pad.l + gap * i + (gap - barW) / 2;
+    const y = pad.t + ch - bh;
+    ctx.fillStyle = i === values.length - 1 ? LIME : "rgba(255,255,255,0.22)";
+    const r = Math.min(3, barW / 2);
+    ctx.beginPath();
+    ctx.moveTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.arcTo(x + barW, y, x + barW, y + r, r);
+    ctx.lineTo(x + barW, pad.t + ch);
+    ctx.lineTo(x, pad.t + ch);
+    ctx.closePath(); ctx.fill();
+  });
+  const xs = i => pad.l + gap * i + gap / 2;
+  axisLabels(ctx, labels, pad, w, h, xs);
+}
+
+/* Walked-node series from GET /series/{memberId}. On failure: render nothing. */
+let SERIES = null;
+function weekLabel(iso) { const [, m, d] = iso.split("-"); return m + "/" + d; }
+
+async function loadSeries() {
+  try {
+    const res = await fetch("/series/" + encodeURIComponent(STATE.memberId));
+    if (!res.ok) throw new Error("series " + res.status);
+    SERIES = await res.json();
+    $("charts-strip").style.display = "";
+    renderCharts();
+    hydrateSnapshotSeries();
+  } catch (err) {
+    SERIES = null;
+    $("charts-strip").style.display = "none";
+    $("adherence-value").textContent = "—";
+    $("sleep-value").textContent = "—";
+  }
+}
+
+/* Left-rail adherence% (latest) + avg sleep — walked from the same /series. */
+function hydrateSnapshotSeries() {
+  if (!SERIES) return;
+  const adh = SERIES.adherence || [];
+  const sleep = SERIES.sleep || [];
+  const adhEl = $("adherence-value");
+  if (adh.length) {
+    const latest = adh[adh.length - 1].pct;
+    adhEl.textContent = latest + "%";
+    adhEl.classList.toggle("declining", adh.length >= 2 && latest < adh[0].pct);
+  }
+  if (sleep.length) {
+    $("sleep-value").textContent = (sleep.reduce((a, b) => a + b, 0) / sleep.length).toFixed(1) + " hrs";
+  }
+  hydrateStatusChips(adh, sleep, SERIES.engagement || []);
+}
+
+/* Per-member topbar status chips — derived from THIS member's series, not the
+   static Jordan values. Adherence trend (first vs latest), sleep level (7-night
+   avg vs a 7h reference), and a workout-due signal from the latest engagement. */
+function hydrateStatusChips(adh, sleep, eng) {
+  const set = (id, cls, text) => {
+    const c = $(id);
+    c.className = "status-chip " + cls;
+    c.innerHTML = "";
+    c.appendChild(el("span", { class: "dot" }));
+    c.appendChild(document.createTextNode(" " + text));
+  };
+
+  // Workout: due when the latest week shows no completed session, else on track.
+  const lastEng = eng.length ? eng[eng.length - 1].completed : null;
+  if (lastEng != null && lastEng > 0) set("status-workout", "stable", "Workout on track");
+  else set("status-workout", "due", "Workout due");
+
+  // Adherence: compare first vs latest weekly pct.
+  if (adh.length >= 2) {
+    const first = adh[0].pct, latest = adh[adh.length - 1].pct;
+    if (latest < first) set("status-adherence", "down", "Adherence down");
+    else if (latest > first) set("status-adherence", "stable", "Adherence up");
+    else set("status-adherence", "stable", "Adherence steady");
+  } else {
+    set("status-adherence", "stable", "Adherence steady");
+  }
+
+  // Sleep: 7-night average against a 7h reference.
+  if (sleep.length) {
+    const avg = sleep.reduce((a, b) => a + b, 0) / sleep.length;
+    if (avg < 6.5) set("status-sleep", "down", "Sleep low");
+    else set("status-sleep", "stable", "Sleep stable");
+  } else {
+    set("status-sleep", "stable", "Sleep stable");
+  }
+}
+
+function renderCharts() {
+  if (!SERIES) return;
+  const adh = SERIES.adherence || [];
+  const sleep = SERIES.sleep || [];
+  const eng = SERIES.engagement || [];
+
+  if (adh.length) {
+    drawLineChart("chart-adherence", adh.map(p => weekLabel(p.weekOf)), adh.map(p => p.pct));
+    $("adherence-latest").innerHTML = adh[adh.length - 1].pct + "%<span> this week</span>";
+  }
+  if (sleep.length) {
+    drawBarChart("chart-sleep", ["S", "M", "T", "W", "T", "F", "S"].slice(0, sleep.length), sleep);
+    const avg = sleep.reduce((a, b) => a + b, 0) / sleep.length;
+    $("sleep-latest").innerHTML = avg.toFixed(1) + "<span> hrs avg</span>";
+  }
+  if (eng.length) {
+    drawBarChart("chart-engagement", eng.map(p => weekLabel(p.weekOf)), eng.map(p => p.completed));
+    $("engagement-latest").innerHTML = eng[eng.length - 1].completed + "<span> this week</span>";
+  }
+}
+
+/* ── Member switcher + per-member hydration ─────────────────────────────────── */
+function initials(name) {
+  return (name || "?").split(/\s+/).map(w => w[0] || "").join("").slice(0, 2).toUpperCase();
+}
+function injurySummary(m) {
+  const inj = (m.injuries || [])[0];
+  if (!inj) return "No active injury";
+  return inj.status ? inj.region + " — " + inj.status : inj.region;
+}
+function shortMonth(iso) {
+  if (!iso) return "";
+  const d = new Date(iso + "T00:00:00");
+  return isNaN(d) ? iso : d.toLocaleString("en-US", { month: "short", year: "numeric" });
+}
+function todayIso() { return new Date().toISOString().slice(0, 10); }
+
+/* Hydrate the left-rail snapshot identity (name/age/goals/injuries/equipment/pref)
+   from the active /members entry. Adherence% + avg sleep come from /series. */
+function hydrateSnapshot(m) {
+  $("snapshot-name").textContent = m.name || "Member";
+  $("snapshot-meta").textContent =
+    [m.age, m.memberSince ? "Member since " + shortMonth(m.memberSince) : null]
+      .filter(Boolean).join(" · ");
+
+  const tags = $("snapshot-tags");
+  tags.innerHTML = "";
+  (m.goals || []).slice(0, 3).forEach(g =>
+    tags.appendChild(el("span", { class: "tag goal", text: g })));
+  (m.injuries || []).forEach(inj =>
+    tags.appendChild(el("span", { class: "tag injury",
+      text: inj.status ? inj.region + " — " + inj.status : inj.region })));
+
+  $("snapshot-equipment").textContent = (m.equipment || []).join(" · ") || "—";
+  $("snapshot-equipment").title = (m.equipment || []).join(", ");
+  $("snapshot-pref").textContent = m.sessionPref ? m.sessionPref + " min / session" : "—";
+
+  const firstName = (m.name || "").split(/\s+/)[0] || "the member";
+  const inj0 = (m.injuries || [])[0];
+  $("snapshot-today").innerHTML = "<b>Today:</b> review " + firstName + "'s plan"
+    + (inj0 ? " — keep work clear of the " + inj0.region + "." : ".");
+
+  // Identity echoed across the rest of the dashboard.
+  $("switcher-name").textContent = m.name || "Member";
+  $("switcher-avatar").textContent = initials(m.name);
+  $("gen-heading").textContent = "Build " + firstName + " a session";
+  $("member-code-value").textContent = m.memberId;
+  $("gen-member").value = m.memberId;
+  $("copilot-sublabel-name").textContent = "Grounded in " + firstName + "'s member graph";
+  $("copilot-ask").placeholder = "Ask about " + firstName + "'s context…";
+
+  // Coach-voice, per-member prompt (third person about the member; never "me/my").
+  // Default-fills the textarea on every switch so the ask matches "Build X a session".
+  const prompt = coachVoicePrompt(m);
+  $("ask").value = prompt;
+  $("ask").placeholder = prompt;
+
+  // Interactive equipment selector — all of THIS member's gear, ON by default.
+  renderEquipChips(m.equipment || []);
+
+  // Per-member Duration default (session preference, in minutes).
+  if (m.sessionPref) $("timeWindowMin").value = m.sessionPref;
+}
+
+/* Coach-voice prompt: third person about the member, protecting the primary
+   injury region. Derived from /members — never first-person ("me"/"my"). */
+function coachVoicePrompt(m) {
+  const first = (m.name || "").split(/\s+/)[0] || "the member";
+  const region = (m.injuries || [])[0] && (m.injuries || [])[0].region;
+  return region
+    ? "Build " + first + " a session that protects their " + region + "."
+    : "Build " + first + " a balanced session for their goals.";
+}
+
+/* ── Interactive equipment selector ─────────────────────────────────────────── */
+/* Chips for the active member's owned equipment, toggleable, all ON by default.
+   The checked labels are sent to /recommend as `availableEquipment` — when the
+   coach unchecks gear, the backend re-runs eligibility + substitution against
+   the reduced set (safety closure is unchanged). */
+function renderEquipChips(equipment) {
+  const wrap = $("equip-chips");
+  wrap.innerHTML = "";
+  if (!equipment.length) {
+    wrap.appendChild(el("span", { class: "equip-empty", text: "No owned equipment on file — bodyweight only." }));
+    return;
+  }
+  equipment.forEach(label => {
+    const chip = el("button", {
+      class: "equip-chip on", type: "button",
+      "aria-pressed": "true", "data-equip": label,
+    });
+    chip.appendChild(el("span", { class: "equip-tick", html: ICONS.check }));
+    chip.appendChild(document.createTextNode(label));
+    chip.addEventListener("click", () => {
+      const on = chip.classList.toggle("on");
+      chip.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    wrap.appendChild(chip);
+  });
+}
+
+/* The currently-checked equipment labels (the session's available set). */
+function checkedEquipment() {
+  return Array.from(document.querySelectorAll(".equip-chip.on"))
+    .map(c => c.getAttribute("data-equip"));
+}
+
+/* Morning brief from POST /copilot {quickPromptId:'morning_brief'}. On failure
+   (e.g. a member whose churn level the backend can't yet map) we state the limit
+   — never show another member's stale brief. */
+async function hydrateBrief() {
+  const title = $("morning-brief-title");
+  const tasksEl = $("morning-brief-tasks");
+  title.textContent = "Morning brief";
+  tasksEl.innerHTML = "";
+  tasksEl.appendChild(el("div", { class: "empty-state", text: "Loading brief…" }));
+  try {
+    const res = await fetch("/copilot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memberId: STATE.memberId, quickPromptId: "morning_brief", ask: "" }),
+    });
+    if (!res.ok) throw new Error("brief " + res.status);
+    const data = await res.json();
+    const brief = data.brief || {};
+    const tasks = brief.tasks || [];
+    if (brief.generatedFor) title.textContent = "Morning brief · " + shortDay(brief.generatedFor);
+    tasksEl.innerHTML = "";
+    if (!tasks.length) {
+      tasksEl.appendChild(el("div", { class: "empty-state", text: "No brief items for today." }));
+      return;
+    }
+    tasks.forEach(t => {
+      const row = el("div", { class: "brief-task" });
+      row.appendChild(el("span", { class: "brief-dot " + briefDotKind(t.type) }));
+      row.appendChild(el("div", { text: t.text || "" }));
+      tasksEl.appendChild(row);
+    });
+    // The graph trace behind the brief is an on-demand citation (grouped-by-signal),
+    // not inline breadcrumbs — provenance available, never obstructing.
+    const cite = graphCitation(data.groundedIn || [], "Graph reasoning");
+    if (cite) tasksEl.appendChild(cite);
+  } catch (err) {
+    tasksEl.innerHTML = "";
+    tasksEl.appendChild(el("div", { class: "empty-state",
+      text: "Brief unavailable for this member right now." }));
+  }
+}
+function briefDotKind(type) {
+  if (type === "celebrate") return "celebrate";
+  if (type === "medication") return "medication";
+  return "risk";
+}
+/* Surface a failed API call (e.g. 401 from a stale server or KG_DEV_AUTH=0)
+   instead of degrading to an empty member — pass null to clear. */
+function showConnError(detail) {
+  const banner = $("conn-error");
+  if (!banner) return;
+  if (!detail) { banner.style.display = "none"; banner.textContent = ""; return; }
+  banner.textContent =
+    "Couldn't load member data (" + detail + "). The API is unreachable or "
+    + "returned 401 — restart the server with KG_DEV_AUTH=1 (or a valid session) "
+    + "and hard-refresh. Equipment, prompts, and graph reasoning need this data.";
+  banner.style.display = "";
+}
+function shortDay(iso) {
+  const d = new Date(iso + "T00:00:00");
+  return isNaN(d) ? iso : d.toLocaleString("en-US", { month: "short", day: "numeric" });
+}
+
+/* Refetch EVERYTHING for the active member: snapshot identity, series-backed
+   stats + the 3 charts, and the brief. */
+async function hydrateActiveMember() {
+  if (STATE.active) hydrateSnapshot(STATE.active);
+  paintMuscleMap();
+  await Promise.all([loadSeries(), hydrateBrief()]);
+}
+
+/* Member-driven muscle map: sex-correct body, the week's worked muscles, and the
+   monitored injury. Data is precomputed per persona in assets/muscle-map.js. */
+function paintMuscleMap() {
+  const card = document.getElementById("muscle-card");
+  if (!card) return;
+  const name = STATE.active && STATE.active.name;
+  const data = (window.MuscleMap && name) ? window.MuscleMap.render(name) : null;
+  if (!data) { card.style.display = "none"; return; }
+  card.style.display = "";
+  document.getElementById("mm-front").innerHTML = data.front;
+  document.getElementById("mm-back").innerHTML = data.back;
+  document.getElementById("mm-injury").textContent = "● " + data.injury;
+}
+
+/* A member switch is a CONTEXT switch — never carry the prior member's output. */
+function clearMemberContext() {
+  const out = $("workout-output");
+  out.classList.remove("show");
+  out.innerHTML = "";
+  copilotOutput.innerHTML = "";
+  $("suggested-followups-card").style.display = "none";
+  $("suggested-followups").innerHTML = "";
+  $("evidence-container").style.display = "none";
+  $("evidence-cards").innerHTML = "";
+  $("copilot-ask").value = "";
+  STATE.recommendation = null;
+  STATE.trackId = null;
+  clearExerciseGraph();
+}
+
+function selectMember(memberId) {
+  if (memberId === STATE.memberId && STATE.active) { closeSwitcher(); return; }
+  STATE.memberId = memberId;
+  STATE.active = STATE.roster.find(m => m.memberId === memberId) || STATE.active;
+  closeSwitcher();
+  clearMemberContext();
+  renderSwitcherOptions();
+  hydrateActiveMember();
+}
+
+function renderSwitcherOptions() {
+  const panel = $("switcher-panel");
+  panel.innerHTML = "";
+  STATE.roster.forEach(m => {
+    const active = m.memberId === STATE.memberId;
+    const opt = el("button", { class: "switcher-option" + (active ? " active" : ""),
+      type: "button", role: "option", "aria-selected": active ? "true" : "false" });
+    opt.appendChild(el("span", { class: "so-avatar", text: initials(m.name) }));
+    const body = el("div", { class: "so-body" });
+    const name = el("div", { class: "so-name", text: m.name });
+    name.appendChild(el("span", { class: "so-check", html: ICONS.check }));
+    body.appendChild(name);
+    body.appendChild(el("div", { class: "so-meta", text: injurySummary(m) }));
+    body.appendChild(el("span", { class: "so-equip",
+      text: (m.equipment ? m.equipment.length : 0) + " equipment items" }));
+    opt.appendChild(body);
+    opt.addEventListener("click", () => selectMember(m.memberId));
+    panel.appendChild(opt);
+  });
+}
+
+function openSwitcher() {
+  $("member-switcher").classList.add("open");
+  $("switcher-trigger").setAttribute("aria-expanded", "true");
+}
+function closeSwitcher() {
+  $("member-switcher").classList.remove("open");
+  $("switcher-trigger").setAttribute("aria-expanded", "false");
+}
+
+$("switcher-trigger").addEventListener("click", (e) => {
+  e.stopPropagation();
+  $("member-switcher").classList.contains("open") ? closeSwitcher() : openSwitcher();
+});
+document.addEventListener("click", (e) => {
+  if (!$("member-switcher").contains(e.target)) closeSwitcher();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSwitcher(); });
+
+/* Load roster from /members. On failure keep the single default member (Jordan)
+   — never invent a list. Default selection is always Jordan first. */
+async function loadRoster() {
+  let roster = [];
+  try {
+    const res = await fetch("/members");
+    if (!res.ok) throw new Error("members " + res.status);
+    roster = await res.json();
+    showConnError(null);
+  } catch (err) {
+    roster = [];
+    // Don't silently fall back to an equipment-less member — that reads as
+    // "pills gone / bodyweight only". Surface the real cause + the fix.
+    showConnError(String(err.message || err));
+  }
+  if (!roster.some(m => m.memberId === DEFAULT_MEMBER_ID)) {
+    // Fallback: synthesize nothing — fall back to the static default already on screen.
+    roster = roster.length ? roster
+      : [{ memberId: DEFAULT_MEMBER_ID, name: $("snapshot-name").textContent }];
+  }
+  STATE.roster = roster;
+  STATE.memberId = DEFAULT_MEMBER_ID;             // default = Jordan (oracle seed).
+  STATE.active = roster.find(m => m.memberId === DEFAULT_MEMBER_ID) || roster[0];
+  renderSwitcherOptions();
+}
+
+async function boot() {
+  await loadRoster();
+  await hydrateActiveMember();
+}
+
+window.addEventListener("load", boot);
+window.addEventListener("resize", renderCharts);
+</script>
+</body>
+</html>

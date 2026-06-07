@@ -1,0 +1,201 @@
+{
+    "_note": "Synthetic, fictional sample member. No real person or PHI. Seed data only.",
+    "profile": {
+      "id": "mbr_01HX9D1ATHLETE",
+      "name": "Miles Thompson",
+      "age": 17,
+      "sex": "male",
+      "height_cm": 185,
+      "weight_kg": 82.0,
+      "timezone": "America/Chicago",
+      "member_since": "2025-11-02",
+      "coach_id": "coach_01HSKATE",
+      "tier": "High School Athlete: D1 Prep"
+    },
+    "goals": [
+      {
+        "id": "goal_d1_offer",
+        "text": "Earn a Division I football scholarship offer by senior year",
+        "priority": 1,
+        "target_date": "2027-02-15"
+      },
+      {
+        "id": "goal_speed",
+        "text": "Improve 40-yard dash from 4.78s to 4.6s",
+        "priority": 1,
+        "target_date": "2026-08-30"
+      },
+      {
+        "id": "goal_strength_total",
+        "text": "Increase squat + bench + deadlift total by 60 kg",
+        "priority": 2,
+        "target_date": "2026-12-01"
+      },
+      {
+        "id": "goal_gpa",
+        "text": "Maintain 3.5+ GPA while training 5–6 days/week",
+        "priority": 3,
+        "target_date": null
+      }
+    ],
+    "preferences": {
+      "preferred_session_minutes": 60,
+      "training_days_per_week": 5,
+      "preferred_days": ["Mon", "Tue", "Thu", "Fri", "Sat"],
+      "dislikes": ["Long-distance running", "Burpees"],
+      "notes": "Plays wide receiver and defensive back. Prefers field drills and position-specific work. Morning lifting before school; afternoon practice most weekdays."
+    },
+    "equipment_available": [
+      "Full Rack",
+      "Barbell",
+      "Bumper Plates",
+      "Trap Bar",
+      "Dumbbell",
+      "Plyo Box",
+      "Sled",
+      "Sprint Turf",
+      "Resistance Band - Loop"
+    ],
+    "injuries": [
+      {
+        "id": "inj_ankle_right",
+        "region": "right ankle",
+        "joint": "ankle",
+        "status": "history",
+        "severity": "mild",
+        "since": "2025-09-18",
+        "notes": "Past grade II lateral ankle sprain during game. Cleared, occasional stiffness after back-to-back practices. Emphasize proprioception and controlled change-of-direction.",
+        "snomedct_hint": "Consider prior lateral ankle ligament injuries and instability concepts in SNOMED CT."
+      }
+    ],
+    "workout_history": [
+      {
+        "date": "2026-06-05",
+        "title": "Lower Body - Speed & Strength",
+        "planned": true,
+        "completed": true,
+        "duration_min": 54,
+        "rpe": 8,
+        "exercises": [
+          "Hang Clean",
+          "Back Squat",
+          "Trap Bar Deadlift",
+          "Sled Push (short, heavy)"
+        ]
+      },
+      {
+        "date": "2026-06-03",
+        "title": "Field Session - Route Running & Acceleration",
+        "planned": true,
+        "completed": true,
+        "duration_min": 62,
+        "rpe": 7,
+        "exercises": [
+          "A-Skips & B-Skips",
+          "3-Point Stance Starts (10 x 10 yd)",
+          "Route Tree Drills",
+          "Backpedal to Sprint Transitions"
+        ]
+      },
+      {
+        "date": "2026-06-01",
+        "title": "Upper Body - Strength",
+        "planned": true,
+        "completed": true,
+        "duration_min": 49,
+        "rpe": 7,
+        "exercises": [
+          "Bench Press",
+          "Pull-Up",
+          "DB Row",
+          "Push-Up (feet elevated)"
+        ]
+      },
+      {
+        "date": "2026-05-30",
+        "title": "Team Practice",
+        "planned": true,
+        "completed": false,
+        "duration_min": 0,
+        "rpe": null,
+        "exercises": []
+      }
+    ],
+    "adherence": {
+      "weekly_completion_pct": [
+        { "week_of": "2026-05-12", "pct": 100 },
+        { "week_of": "2026-05-19", "pct": 100 },
+        { "week_of": "2026-05-26", "pct": 75 },
+        { "week_of": "2026-06-02", "pct": 75 }
+      ],
+      "trend": "stable_high"
+    },
+    "biomarkers": {
+      "resting_hr_bpm": 52,
+      "hrv_ms": 72,
+      "sleep_hours_last_7_days": [7.1, 6.8, 7.5, 6.4, 7.0, 7.6, 6.9],
+      "weight_trend_kg": [
+        { "date": "2026-05-08", "kg": 81.3 },
+        { "date": "2026-05-22", "kg": 81.8 },
+        { "date": "2026-06-05", "kg": 82.0 }
+      ]
+    },
+    "labs": {
+      "blood_panel": {
+        "date": "2026-03-10",
+        "ldl_mg_dl": 92,
+        "hdl_mg_dl": 56,
+        "triglycerides_mg_dl": 88,
+        "hba1c_pct": 5.1,
+        "vitamin_d_ng_ml": 32,
+        "ferritin_ng_ml": 68,
+        "crp_mg_l": 0.7
+      },
+      "dexa_scan": {
+        "date": "2026-02-24",
+        "body_fat_pct": 11.8,
+        "lean_mass_kg": 70.4,
+        "fat_mass_kg": 9.4,
+        "bone_density_z_score": 1.1,
+        "visceral_fat_cm2": 38
+      }
+    },
+    "chat_history": [
+      {
+        "ts": "2026-06-05T16:40:00-05:00",
+        "from": "member",
+        "text": "Coach, hit a new PR on trap bar today. 405 for 3 and ankle felt solid."
+      },
+      {
+        "ts": "2026-06-05T17:02:00-05:00",
+        "from": "coach",
+        "text": "Nice pull. Note that down as your current heavy triple. Any soreness in the ankle or low back after?"
+      },
+      {
+        "ts": "2026-06-01T06:28:00-05:00",
+        "from": "member",
+        "text": "Might need help balancing lifting with finals week. Late-night studying is killing my sleep."
+      }
+    ],
+    "coach_brief": {
+      "generated_for": "2026-06-06",
+      "morning_tasks": [
+        {
+          "type": "celebrate",
+          "text": "Recognize Miles for the new trap bar deadlift triple and stable ankle performance."
+        },
+        {
+          "type": "plan",
+          "text": "Work with Miles to adjust training volume around upcoming exams to protect sleep and recovery."
+        }
+      ],
+      "churn_risk": {
+        "level": "low",
+        "reasons": [
+          "High adherence over last 4 weeks",
+          "Strong performance focus with clear D1 goal",
+          "Proactively communicates schedule conflicts"
+        ]
+      }
+    }
+  }

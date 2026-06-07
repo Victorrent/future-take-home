@@ -1,7 +1,7 @@
 {
   "_note": "Synthetic, fictional sample member for the take-home. No real person or PHI. Use only as seed data.",
   "profile": {
-    "id": "mbr_01HX9JORDAN",
+    "id": "mbr_01J8F3K9QZ7R6T2VNB4WXYH5C",
     "name": "Jordan Rivera",
     "age": 41,
     "sex": "female",
@@ -9,7 +9,7 @@
     "weight_kg": 71.2,
     "timezone": "America/Los_Angeles",
     "member_since": "2024-09-15",
-    "coach_id": "coach_01HXSAM",
+    "coach_id": "coach_01J8F3KH2NP8R0VWXY3Z4Q",
     "tier": "1:1 Coaching"
   },
   "goals": [

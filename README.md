@@ -10,9 +10,10 @@ A staff-level take-home for AI engineering candidates: build a **knowledge graph
 
 | Path | Purpose |
 |------|---------|
+| [`kg/`](./kg) | **The solution** — the built knowledge-graph coach platform (FastAPI + single-page dashboard). See [`kg/README.md`](./kg/README.md). |
 | [`ASSESSMENT.md`](./ASSESSMENT.md) | The full take-home spec — task, knowledge graphs, ontologies, build steps, deliverable |
 | [`data/exercises.json`](./data/exercises.json) | Exercise catalog (50 exercises) |
-| [`data/member-context.json`](./data/member-context.json) | One rich synthetic member: profile, goals, injuries, chat history, biomarkers, labs (blood panel + DEXA), adherence, churn signals |
+| [`data/`](./data) | Four rich synthetic members (Jordan · Caleb · Alicia · Miles): profile, goals, injuries, chat history, biomarkers, labs (blood panel + DEXA), adherence, churn signals |
 
 ## The gist
 
@@ -22,6 +23,20 @@ Two surfaces in one coach dashboard:
 2. **AI Copilot** — a chat panel with retrieval over a **member-context knowledge graph**: adherence trends, sleep, churn risk, the morning brief, charts, and past conversations.
 
 See [`ASSESSMENT.md`](./ASSESSMENT.md) for the complete spec.
+
+## Solution
+
+The built platform is in **[`kg/`](./kg)** — a graph-grounded, injury-safe workout generator and a grounded member-context copilot, where **safety is a deterministic graph traversal, not a prompt**. Every recommendation and exclusion traces to a concrete graph path.
+
+```bash
+cd kg
+uv run uvicorn api.main:app --reload   # → http://localhost:8000   (mock auth, synthetic data)
+uv run pytest -q                       # 187 passing
+# or the full stack: cp .env.example .env && docker compose up
+```
+
+- **[`kg/README.md`](./kg/README.md)** — architecture, tech-choice rationale, how AI was used, evaluate-in-production, and the worked injury / limited-equipment / multi-member examples.
+- **[`kg/DECISIONS.md`](./kg/DECISIONS.md)** — the tradeoffs, and what was cut and why.
 
 ## Submitting
 

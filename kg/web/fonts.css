@@ -1,0 +1,5 @@
+/* Self-hosted brand faces (HIPAA: zero external egress; matches
+   assessment-ui.html). Variable woff2 in assets/fonts/. */
+@font-face{font-family:'Hanken Grotesk';font-style:normal;font-weight:500 900;font-display:swap;src:url('./assets/fonts/hanken-grotesk.woff2') format('woff2');}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 700;font-display:swap;src:url('./assets/fonts/inter.woff2') format('woff2');}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 500;font-display:swap;src:url('./assets/fonts/jetbrains-mono.woff2') format('woff2');}

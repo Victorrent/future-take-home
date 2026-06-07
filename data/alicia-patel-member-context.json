@@ -1,0 +1,191 @@
+{
+  "_note": "Synthetic, fictional sample member. No real person or PHI. Seed data only.",
+  "profile": {
+    "id": "mbr_01HX9CFSTARTUP",
+    "name": "Alicia Patel",
+    "age": 29,
+    "sex": "female",
+    "height_cm": 165,
+    "weight_kg": 63.4,
+    "timezone": "America/Los_Angeles",
+    "member_since": "2025-06-21",
+    "coach_id": "coach_01HXCROSSFIT",
+    "tier": "Hybrid: CrossFit + Remote Coaching"
+  },
+  "goals": [
+    {
+      "id": "goal_crossfit_open",
+      "text": "Finish top 10% in her division in the next CrossFit Open",
+      "priority": 1,
+      "target_date": "2027-03-15"
+    },
+    {
+      "id": "goal_work_capacity",
+      "text": "Maintain strength and conditioning while working 60+ hour weeks at startup",
+      "priority": 1,
+      "target_date": null
+    },
+    {
+      "id": "goal_recovery",
+      "text": "Reduce weekly \"red\" recovery days by improving sleep and stress management",
+      "priority": 2,
+      "target_date": "2026-12-31"
+    }
+  ],
+  "preferences": {
+    "preferred_session_minutes": 45,
+    "training_days_per_week": 5,
+    "preferred_days": ["Mon", "Tue", "Thu", "Sat", "Sun"],
+    "dislikes": ["Long, slow cardio over 40 minutes", "Random hero WODs mid-week"],
+    "notes": "Senior product manager at an early-stage startup. Frequently works late and travels quarterly. Prefers high-intensity, well-planned sessions with clear time caps. Morning training on office days; midday sessions on remote days."
+  },
+  "equipment_available": [
+    "CrossFit Box Membership",
+    "Barbell",
+    "Bumper Plates",
+    "Pull-Up Rig",
+    "Kettlebell",
+    "Dumbbell",
+    "Rowing Machine",
+    "Assault Bike",
+    "Jump Rope",
+    "Wall Ball"
+  ],
+  "injuries": [
+    {
+      "id": "inj_shoulder_right",
+      "region": "right shoulder",
+      "joint": "shoulder",
+      "status": "recovering",
+      "severity": "mild",
+      "since": "2026-02-12",
+      "notes": "Irritation with high-volume kipping and heavy overhead pressing. Tolerates strict pulling and controlled pressing under moderate loads. Avoid high-rep kipping pull-ups and butterfly work; prioritize strict strength and stability.",
+      "snomedct_hint": "Consider shoulder impingement / rotator cuff tendinopathy concepts in SNOMED CT."
+    }
+  ],
+  "workout_history": [
+    {
+      "date": "2026-06-05",
+      "title": "Box Class - Strength + EMOM",
+      "planned": true,
+      "completed": true,
+      "duration_min": 48,
+      "rpe": 8,
+      "exercises": [
+        "Front Squat (5 x 3)",
+        "EMOM 12: 6 Cal Row / 6 DB Strict Press / 6 Toes-to-Ring (scaled)"
+      ]
+    },
+    {
+      "date": "2026-06-03",
+      "title": "Conditioning - Short & Sharp",
+      "planned": true,
+      "completed": true,
+      "duration_min": 32,
+      "rpe": 9,
+      "exercises": [
+        "For Time: 21-15-9 Cal Bike & Kettlebell Swings",
+        "Cooldown: Easy Row + PVC Shoulder Flow"
+      ]
+    },
+    {
+      "date": "2026-06-01",
+      "title": "Remote Session - Garage",
+      "planned": true,
+      "completed": false,
+      "duration_min": 0,
+      "rpe": null,
+      "exercises": []
+    },
+    {
+      "date": "2026-05-30",
+      "title": "Box Class - Skills & Intervals",
+      "planned": true,
+      "completed": true,
+      "duration_min": 44,
+      "rpe": 7,
+      "exercises": [
+        "Double-Under Practice",
+        "Interval: 6 x 2 min Row / 1 min Rest",
+        "Single-Arm DB Overhead Hold (light)"
+      ]
+    }
+  ],
+  "adherence": {
+    "weekly_completion_pct": [
+      { "week_of": "2026-05-12", "pct": 80 },
+      { "week_of": "2026-05-19", "pct": 60 },
+      { "week_of": "2026-05-26", "pct": 80 },
+      { "week_of": "2026-06-02", "pct": 60 }
+    ],
+    "trend": "variable"
+  },
+  "biomarkers": {
+    "resting_hr_bpm": 60,
+    "hrv_ms": 42,
+    "sleep_hours_last_7_days": [6.0, 5.2, 6.5, 5.9, 5.4, 7.1, 6.3],
+    "weight_trend_kg": [
+      { "date": "2026-05-07", "kg": 63.9 },
+      { "date": "2026-05-21", "kg": 63.6 },
+      { "date": "2026-06-04", "kg": 63.4 }
+    ]
+  },
+  "labs": {
+    "blood_panel": {
+      "date": "2026-03-05",
+      "ldl_mg_dl": 101,
+      "hdl_mg_dl": 63,
+      "triglycerides_mg_dl": 79,
+      "hba1c_pct": 5.2,
+      "vitamin_d_ng_ml": 30,
+      "ferritin_ng_ml": 54,
+      "crp_mg_l": 1.5
+    },
+    "dexa_scan": {
+      "date": "2025-11-19",
+      "body_fat_pct": 18.7,
+      "lean_mass_kg": 49.8,
+      "fat_mass_kg": 11.7,
+      "bone_density_z_score": 0.9,
+      "visceral_fat_cm2": 54
+    }
+  },
+  "chat_history": [
+    {
+      "ts": "2026-06-05T07:55:00-07:00",
+      "from": "member",
+      "text": "Good news: shoulder handled strict presses fine. Skipped kipping in class and scaled to toes-to-ring."
+    },
+    {
+      "ts": "2026-06-05T08:12:00-07:00",
+      "from": "coach",
+      "text": "Perfect call. We'll keep strict work as your main overhead stimulus this cycle. Any lingering soreness?"
+    },
+    {
+      "ts": "2026-05-31T22:04:00-07:00",
+      "from": "member",
+      "text": "Missed the garage session. Late product review with the CEO turned into another 12-hour day."
+    }
+  ],
+  "coach_brief": {
+    "generated_for": "2026-06-06",
+    "morning_tasks": [
+      {
+        "type": "celebrate",
+        "text": "Highlight Alicia's smart scaling choices for shoulder-friendly class modifications."
+      },
+      {
+        "type": "adjust",
+        "text": "Propose a \"minimum effective dose\" schedule for heavy workload weeks (3 priority sessions, 2 optional)."
+      }
+    ],
+    "churn_risk": {
+      "level": "elevated",
+      "reasons": [
+        "Variable adherence with repeated skips tied to startup workload",
+        "Frequent late nights impacting sleep and recovery metrics",
+        "High ambition (CrossFit Open) competing with significant job stress"
+      ]
+    }
+  }
+}
