@@ -170,9 +170,9 @@ Run `uv run pytest tests/test_assessment_oracle.py -v` for live pass/fail/skip/x
 | GR-01 | docs/PRODUCT_BOUNDARY | Intended use + prohibited clinical scope | `tests/test_assessment_oracle.py::test_oracle_GR_01_product_boundary_doc` | implemented | |
 | GR-02 | docs/LANGUAGE_POLICY | Banned patterns load from YAML | `tests/test_assessment_oracle.py::test_oracle_GR_02_language_policy_loads` | implemented | |
 | GR-03 | docs/LANGUAGE_POLICY | Clinical verbs blocked | `tests/test_assessment_oracle.py::test_oracle_GR_03_banned_clinical_language` | implemented | Also `tests/test_guardrails.py` |
-| GR-04 | docs/PHASE_1 | productDisclaimer on `/recommend` | `tests/test_assessment_oracle.py::test_oracle_GR_04_product_disclaimer_on_recommend_api` | implemented | |
-| GR-05 | docs/PHASE_1 | UI disclaimer banner | `tests/test_assessment_oracle.py::test_oracle_GR_05_ui_disclaimer_banner` | implemented | |
-| GR-06 | docs/PHASE_1 | Copilot non-diagnostic sublabel | `tests/test_assessment_oracle.py::test_oracle_GR_06_copilot_sublabel_non_diagnostic` | implemented | |
+| GR-04 | docs/PRODUCT_BOUNDARY | productDisclaimer on `/recommend` | `tests/test_assessment_oracle.py::test_oracle_GR_04_product_disclaimer_on_recommend_api` | implemented | |
+| GR-05 | docs/PRODUCT_BOUNDARY | UI disclaimer banner | `tests/test_assessment_oracle.py::test_oracle_GR_05_ui_disclaimer_banner` | implemented | |
+| GR-06 | docs/PRODUCT_BOUNDARY | Copilot non-diagnostic sublabel | `tests/test_assessment_oracle.py::test_oracle_GR_06_copilot_sublabel_non_diagnostic` | implemented | |
 | GR-07 | docs/PHASE_4 | Biomarker clinical interpretation blocked | `tests/test_assessment_oracle.py::test_oracle_GR_07_biomarker_policy_blocks_clinical_verdict` | implemented | Also `tests/test_biomarker_policy.py` |
 | GR-08 | docs/GUARDRAILS_PLAN | Copilot deterministic outputs pass scan | `tests/test_assessment_oracle.py::test_oracle_GR_08_copilot_outputs_pass_guardrails` | implemented | |
 
